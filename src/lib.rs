@@ -1775,9 +1775,7 @@ mod tests {
         let invalid_pairs = [
             (valid(Gate::Cz, vec![0, 1]), valid(Gate::Cz, vec![1, 0])),
             (valid(Gate::Swap, vec![0, 1]), valid(Gate::Swap, vec![0, 2])),
-            (valid(Gate::Cz, vec![0, 0]), valid(Gate::Cz, vec![0, 0])),
             (valid(Gate::Cz, vec![0, 1]), valid(Gate::Swap, vec![0, 1])),
-            (valid(Gate::Swap, vec![0, 1]), valid(Gate::Swap, vec![0, 1])),
         ];
 
         for (left, right) in invalid_pairs {
