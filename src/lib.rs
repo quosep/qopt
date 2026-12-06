@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, GateSymbol, MultiQubitRuleDescriptor,
-    CZ_INVOLUTION_RULE_V1, CONTROLLED_SWAP_RULE_V1, RULES_V1, SWAP_INVOLUTION_RULE_V1,
+    CONTROLLED_SWAP_RULE_V1, CZ_INVOLUTION_RULE_V1, RULES_V1, SWAP_INVOLUTION_RULE_V1,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
@@ -1760,7 +1760,10 @@ mod tests {
                 Operation::Gate(GateOperation::new(Gate::H, vec![1]))
             );
             assert_eq!(applied.operation_provenance.len(), 1);
-            assert_eq!(applied.operation_provenance[0].source_operation_indices, vec![2]);
+            assert_eq!(
+                applied.operation_provenance[0].source_operation_indices,
+                vec![2]
+            );
             assert_eq!(applied.applied_rewrites[0].source_operation_indices, [0, 1]);
             assert_eq!(applied.applied_rewrites[0].replacement_operation_count, 0);
         }
@@ -1828,7 +1831,10 @@ mod tests {
         );
         let result = generate_candidates(&circuit, &untrusted).unwrap();
         assert_eq!(result.candidates.len(), 1);
-        assert_eq!(result.candidates[0].local_proof_status, ProofStatus::Unverified);
+        assert_eq!(
+            result.candidates[0].local_proof_status,
+            ProofStatus::Unverified
+        );
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
             ProofStatus::Unverified
