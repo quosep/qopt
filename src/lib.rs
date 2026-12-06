@@ -1742,15 +1742,15 @@ mod tests {
             assert_eq!(candidate.rule_id, rule_id);
             assert_eq!(candidate.fingerprint_version, 5);
             assert_eq!(candidate.replacement.len(), 0);
-            assert_eq!(candidate.theorem_ref.ends_with("_sound"), true);
+            assert!(candidate.theorem_ref.ends_with("_sound"));
             assert_eq!(
                 candidate.circuit_context_proof_status,
                 ProofStatus::Verified
             );
-            assert_eq!(
-                candidate.circuit_context_theorem_ref.unwrap().contains("_qci_context"),
-                true
-            );
+            assert!(candidate
+                .circuit_context_theorem_ref
+                .unwrap()
+                .contains("_qci_context"));
             assert_eq!(candidate.structural_delta.operations_removed, 2);
 
             let applied = apply_selected_candidates(&circuit, &[candidate.fingerprint]).unwrap();
