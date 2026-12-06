@@ -4,14 +4,15 @@ use std::collections::HashSet;
 
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use quosep_qproof_catalog::{
-    match_pattern, ControlledRuleDescriptor, GateSymbol, CONTROLLED_SWAP_RULE_V1, RULES_V1,
+    match_pattern, ControlledRuleDescriptor, GateSymbol, MultiQubitRuleDescriptor,
+    CZ_INVOLUTION_RULE_V1, CONTROLLED_SWAP_RULE_V1, RULES_V1, SWAP_INVOLUTION_RULE_V1,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "a4570c9eb28a05af1a89f3a7717b02aa3bd8e185";
+pub const QPROOF_CATALOG_REVISION: &str = "32812b6e9d0a8c6f7a11c84c77be24f9bb582a71";
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +20,7 @@ pub struct ProofCatalog {
     revision: &'static str,
     rules: Vec<RuleDescriptor>,
     controlled_swap_rule: Option<ControlledRuleDescriptor>,
+    multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
     trusted: bool,
 }
 
@@ -29,6 +31,7 @@ impl ProofCatalog {
             revision: QPROOF_CATALOG_REVISION,
             rules: RULES_V1.to_vec(),
             controlled_swap_rule: Some(CONTROLLED_SWAP_RULE_V1),
+            multi_qubit_rules: vec![CZ_INVOLUTION_RULE_V1, SWAP_INVOLUTION_RULE_V1],
             trusted: true,
         }
     }
@@ -49,10 +52,22 @@ impl ProofCatalog {
         rules: Vec<RuleDescriptor>,
         controlled_swap_rule: Option<ControlledRuleDescriptor>,
     ) -> Self {
+        Self::from_untrusted_with_rules(revision, rules, controlled_swap_rule, Vec::new())
+    }
+
+    /// Creates an untrusted catalog containing the complete descriptor families.
+    /// Even descriptors copied from the built-in catalog remain unverified.
+    pub fn from_untrusted_with_rules(
+        revision: &'static str,
+        rules: Vec<RuleDescriptor>,
+        controlled_swap_rule: Option<ControlledRuleDescriptor>,
+        multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
+    ) -> Self {
         Self {
             revision,
             rules,
             controlled_swap_rule,
+            multi_qubit_rules,
             trusted: false,
         }
     }
@@ -71,6 +86,10 @@ impl ProofCatalog {
 
     fn controlled_swap_rule(&self) -> Option<&ControlledRuleDescriptor> {
         self.controlled_swap_rule.as_ref()
+    }
+
+    fn multi_qubit_rule(&self, id: RuleId) -> Option<&MultiQubitRuleDescriptor> {
+        self.multi_qubit_rules.iter().find(|rule| rule.id == id)
     }
 }
 
@@ -289,7 +308,7 @@ fn encode_fingerprint(fingerprint: &[u8; 32]) -> String {
 /// Scans adjacent QCI operations and returns proof-gated rewrite proposals.
 ///
 /// The input circuit is validated and never mutated. Candidate generation is
-/// deterministic and deliberately limited to the QProof v1 single-qubit rules.
+/// deterministic and limited to the QProof v1 catalog, including multi-qubit rules.
 pub fn generate_candidates(
     circuit: &Circuit,
     catalog: &ProofCatalog,
@@ -308,6 +327,88 @@ pub fn generate_candidates(
         if let (Operation::Gate(left), Operation::Gate(right)) =
             (&circuit.operations[index], &circuit.operations[index + 1])
         {
+            if let Some(rule_id) = recognize_multi_qubit_pair(left, right) {
+                let Some(descriptor) = catalog.multi_qubit_rule(rule_id) else {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::MissingRule,
+                    });
+                    continue;
+                };
+                if descriptor.version != 1 {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::RuleVersionMismatch {
+                            expected: 1,
+                            actual: descriptor.version,
+                        },
+                    });
+                    continue;
+                }
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::NonExactEquivalence,
+                    });
+                    continue;
+                }
+                if descriptor.theorem_ref.is_empty()
+                    || descriptor.circuit_context_theorem_ref.is_empty()
+                {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::MissingTheoremReference,
+                    });
+                    continue;
+                }
+
+                let source_operation_ids = [
+                    circuit.operations[index].op_id().map(str::to_owned),
+                    circuit.operations[index + 1].op_id().map(str::to_owned),
+                ];
+                let fingerprint = multi_qubit_candidate_fingerprint(
+                    circuit,
+                    catalog.revision,
+                    descriptor,
+                    [index, index + 1],
+                );
+                let context_available = supports_unitary_gate_context(circuit);
+                result.candidates.push(RewriteCandidate {
+                    fingerprint_version: 5,
+                    fingerprint,
+                    rule_id,
+                    rule_version: descriptor.version,
+                    theorem_ref: descriptor.theorem_ref,
+                    circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
+                    proof_catalog_revision: catalog.revision,
+                    source_indices: [index, index + 1],
+                    source_operation_ids,
+                    replacement: Vec::new(),
+                    local_proof_status: if catalog.trusted {
+                        ProofStatus::Verified
+                    } else {
+                        ProofStatus::Unverified
+                    },
+                    circuit_context_proof_status: if !context_available {
+                        ProofStatus::Unavailable
+                    } else if catalog.trusted {
+                        ProofStatus::Verified
+                    } else {
+                        ProofStatus::Unverified
+                    },
+                    structural_delta: StructuralDelta {
+                        operations_before: 2,
+                        operations_after: 0,
+                        operations_removed: 2,
+                    },
+                });
+                continue;
+            }
+
             if matches_controlled_swap_pair(left, right) {
                 let rule_id = RuleId::ControlledSwapInvolution;
                 let Some(descriptor) = catalog.controlled_swap_rule() else {
@@ -493,6 +594,29 @@ pub fn generate_candidates(
     Ok(result)
 }
 
+/// Recognizes the exact ordered-target CZ/SWAP involution patterns.
+fn recognize_multi_qubit_pair(left: &GateOperation, right: &GateOperation) -> Option<RuleId> {
+    if left.gate != right.gate
+        || !matches!(left.gate, Gate::Cz | Gate::Swap)
+        || left.targets.len() != 2
+        || right.targets.len() != 2
+        || left.targets != right.targets
+        || left.targets[0] == left.targets[1]
+        || !left.params.is_empty()
+        || !right.params.is_empty()
+        || !left.controls.is_empty()
+        || !right.controls.is_empty()
+    {
+        return None;
+    }
+
+    Some(match left.gate {
+        Gate::Cz => RuleId::CzInvolution,
+        Gate::Swap => RuleId::SwapInvolution,
+        _ => return None,
+    })
+}
+
 /// Checks whether two QCI gate operations satisfy the controlled-SWAP
 /// cancellation pattern. The enclosing circuit is validated separately.
 fn matches_controlled_swap_pair(left: &GateOperation, right: &GateOperation) -> bool {
@@ -632,6 +756,38 @@ fn controlled_swap_candidate_fingerprint(
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(b"QUOSEP-QOPT-CANDIDATE-V4-CONTROLLED-SWAP\0");
+    hash_string(&mut hash, &circuit.ir_version);
+    hash.update(circuit.num_qubits.to_le_bytes());
+    hash.update(circuit.num_clbits.to_le_bytes());
+    hash_strings(&mut hash, &circuit.required_features);
+    hash_strings(&mut hash, &circuit.optional_features);
+    hash.update((circuit.operations.len() as u64).to_le_bytes());
+    for operation in &circuit.operations {
+        hash_operation(&mut hash, operation);
+    }
+    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, descriptor.id.stable_name());
+    hash.update(descriptor.version.to_le_bytes());
+    hash_string(&mut hash, descriptor.theorem_ref);
+    hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
+    hash_string(&mut hash, descriptor.precondition);
+    hash.update([match descriptor.equivalence {
+        EquivalenceKind::ExactOperator => 0,
+        EquivalenceKind::UpToGlobalPhase => 1,
+    }]);
+    hash.update((source_indices[0] as u64).to_le_bytes());
+    hash.update((source_indices[1] as u64).to_le_bytes());
+    hash.finalize().into()
+}
+
+fn multi_qubit_candidate_fingerprint(
+    circuit: &Circuit,
+    catalog_revision: &str,
+    descriptor: &MultiQubitRuleDescriptor,
+    source_indices: [usize; 2],
+) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-V5-MULTI-QUBIT\0");
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -1566,6 +1722,117 @@ mod tests {
         let result = apply_selected_candidates(&circuit, &[]).unwrap();
         assert_eq!(result.circuit, circuit);
         assert!(result.applied_rewrites.is_empty());
+    }
+
+    #[test]
+    fn multi_qubit_involution_candidates_cover_cz_and_swap() {
+        for (gate_kind, rule_id) in [
+            (Gate::Cz, RuleId::CzInvolution),
+            (Gate::Swap, RuleId::SwapInvolution),
+        ] {
+            let mut circuit = Circuit::new(3);
+            circuit.operations = vec![
+                Operation::Gate(GateOperation::new(gate_kind, vec![0, 2])),
+                Operation::Gate(GateOperation::new(gate_kind, vec![0, 2])),
+                Operation::Gate(GateOperation::new(Gate::H, vec![1])),
+            ];
+            let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+            assert_eq!(result.candidates.len(), 1);
+            let candidate = &result.candidates[0];
+            assert_eq!(candidate.rule_id, rule_id);
+            assert_eq!(candidate.fingerprint_version, 5);
+            assert_eq!(candidate.replacement.len(), 0);
+            assert_eq!(candidate.theorem_ref.ends_with("_sound"), true);
+            assert_eq!(
+                candidate.circuit_context_proof_status,
+                ProofStatus::Verified
+            );
+            assert_eq!(
+                candidate.circuit_context_theorem_ref.unwrap().contains("_qci_context"),
+                true
+            );
+            assert_eq!(candidate.structural_delta.operations_removed, 2);
+
+            let applied = apply_selected_candidates(&circuit, &[candidate.fingerprint]).unwrap();
+            assert_eq!(applied.circuit.operations.len(), 1);
+            assert_eq!(
+                applied.circuit.operations[0],
+                Operation::Gate(GateOperation::new(Gate::H, vec![1]))
+            );
+            assert_eq!(applied.operation_provenance.len(), 1);
+            assert_eq!(applied.operation_provenance[0].source_operation_indices, vec![2]);
+            assert_eq!(applied.applied_rewrites[0].source_operation_indices, [0, 1]);
+            assert_eq!(applied.applied_rewrites[0].replacement_operation_count, 0);
+        }
+    }
+
+    #[test]
+    fn multi_qubit_involution_rejects_nonmatching_pairs() {
+        let valid = |gate_kind, targets| Operation::Gate(GateOperation::new(gate_kind, targets));
+        let invalid_pairs = [
+            (valid(Gate::Cz, vec![0, 1]), valid(Gate::Cz, vec![1, 0])),
+            (valid(Gate::Swap, vec![0, 1]), valid(Gate::Swap, vec![0, 2])),
+            (valid(Gate::Cz, vec![0, 0]), valid(Gate::Cz, vec![0, 0])),
+            (valid(Gate::Cz, vec![0, 1]), valid(Gate::Swap, vec![0, 1])),
+            (valid(Gate::Swap, vec![0, 1]), valid(Gate::Swap, vec![0, 1])),
+        ];
+
+        for (left, right) in invalid_pairs {
+            let mut circuit = Circuit::new(3);
+            circuit.operations = vec![left, right];
+            assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+                .unwrap()
+                .candidates
+                .is_empty());
+        }
+
+        let mut controlled = GateOperation::new(Gate::Cz, vec![0, 1]);
+        controlled.controls.push(Control {
+            qubit: 2,
+            value: true,
+        });
+        let mut circuit = Circuit::new(3);
+        circuit.operations = vec![
+            Operation::Gate(controlled.clone()),
+            Operation::Gate(controlled),
+        ];
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+            .unwrap()
+            .candidates
+            .is_empty());
+
+        circuit.operations = vec![
+            valid(Gate::Cz, vec![0, 1]),
+            valid(Gate::H, vec![2]),
+            valid(Gate::Cz, vec![0, 1]),
+        ];
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+            .unwrap()
+            .candidates
+            .is_empty());
+    }
+
+    #[test]
+    fn copied_multi_qubit_descriptors_remain_unverified() {
+        let mut circuit = Circuit::new(2);
+        circuit.operations = vec![
+            Operation::Gate(GateOperation::new(Gate::Cz, vec![0, 1])),
+            Operation::Gate(GateOperation::new(Gate::Cz, vec![0, 1])),
+        ];
+        let canonical = ProofCatalog::qproof_v1();
+        let untrusted = ProofCatalog::from_untrusted_with_rules(
+            "copied-multi-qubit-catalog",
+            canonical.rules,
+            canonical.controlled_swap_rule,
+            canonical.multi_qubit_rules,
+        );
+        let result = generate_candidates(&circuit, &untrusted).unwrap();
+        assert_eq!(result.candidates.len(), 1);
+        assert_eq!(result.candidates[0].local_proof_status, ProofStatus::Unverified);
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unverified
+        );
     }
 
     #[test]
