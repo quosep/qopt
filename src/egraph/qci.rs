@@ -751,6 +751,43 @@ mod tests {
     }
 
     #[test]
+    fn egraph_applies_verified_cz_and_swap_involution_rules() {
+        for (gate_kind, expected_rule) in [
+            (Gate::Cz, "cz.involution"),
+            (Gate::Swap, "swap.involution"),
+        ] {
+            let mut circuit = Circuit::new(3);
+            circuit.operations = vec![
+                Operation::Gate(GateOperation::new(gate_kind, vec![0, 2])),
+                Operation::Gate(GateOperation::new(gate_kind, vec![0, 2])),
+                gate(Gate::H, 1),
+            ];
+            let original = circuit.clone();
+            let result = optimize_qci_circuit(
+                &circuit,
+                SaturationLimits::default(),
+                CircuitCostModel::GateCount,
+            )
+            .unwrap();
+
+            assert_eq!(circuit, original);
+            assert_eq!(result.circuit.operations, vec![gate(Gate::H, 1)]);
+            assert_eq!(result.accepted_rewrites, 1);
+            assert_eq!(result.applied_rewrites[0].rule_id, expected_rule);
+            assert_eq!(
+                result.applied_rewrites[0].source_operation_indices,
+                vec![0, 1]
+            );
+            assert_eq!(
+                result.operation_provenance[0].source_operation_indices,
+                vec![2]
+            );
+            assert_eq!(result.operation_provenance[0].rule_id, None);
+            assert_eq!(result.cost, 1.0);
+        }
+    }
+
+    #[test]
     fn operation_ids_are_not_dropped_by_proof_rewrites() {
         let mut first = GateOperation::new(Gate::X, vec![0]);
         first.op_id = Some("x-1".into());
