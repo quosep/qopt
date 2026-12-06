@@ -752,10 +752,9 @@ mod tests {
 
     #[test]
     fn egraph_applies_verified_cz_and_swap_involution_rules() {
-        for (gate_kind, expected_rule) in [
-            (Gate::Cz, "cz.involution"),
-            (Gate::Swap, "swap.involution"),
-        ] {
+        for (gate_kind, expected_rule) in
+            [(Gate::Cz, "cz.involution"), (Gate::Swap, "swap.involution")]
+        {
             let mut circuit = Circuit::new(3);
             circuit.operations = vec![
                 Operation::Gate(GateOperation::new(gate_kind, vec![0, 2])),
