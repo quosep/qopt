@@ -292,7 +292,7 @@ fn encode_circuit(circuit: &Circuit) -> String {
 fn encode_circuit_header(circuit: &Circuit) -> String {
     format!(
         "circuit|{}|{}|{}|{}|{}",
-        hex(circuit.ir_version.as_bytes()),
+        hex(circuit.qci_version.as_bytes()),
         circuit.num_qubits,
         circuit.num_clbits,
         encode_strings(&circuit.required_features),
@@ -472,7 +472,7 @@ fn decode_circuit_expr(expression: &ExtractedExpr) -> Result<Circuit, QciEGraphE
             "root is not a circuit".into(),
         ));
     }
-    let ir_version =
+    let qci_version =
         String::from_utf8(unhex(fields.next().ok_or_else(|| {
             QciEGraphError::InvalidEncoding("missing IR version".into())
         })?)?)
@@ -509,7 +509,7 @@ fn decode_circuit_expr(expression: &ExtractedExpr) -> Result<Circuit, QciEGraphE
         .map(decode_operation)
         .collect::<Result<_, _>>()?;
     Ok(Circuit {
-        ir_version,
+        qci_version,
         num_qubits,
         num_clbits,
         required_features,
