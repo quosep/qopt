@@ -650,9 +650,7 @@ fn operation_cost(encoded: &str, model: CircuitCostModel) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::egraph::SaturationStopReason;
-    use quosep_qci::{
-        ExpressionType, Gate, GateOperation, ParameterExpression, ParameterValue,
-    };
+    use quosep_qci::{ExpressionType, Gate, GateOperation, ParameterExpression, ParameterValue};
 
     fn gate(gate: Gate, qubit: u32) -> Operation {
         Operation::Gate(GateOperation::new(gate, vec![qubit]))
@@ -841,9 +839,12 @@ mod tests {
         let mut circuit = Circuit::new(1);
         circuit.required_features.push("parameters.symbolic".into());
         let mut rotation = GateOperation::new(Gate::Rz, vec![0]);
-        rotation.parameter_values.push(ParameterValue::Expression(
-            ParameterExpression::variable("theta", ExpressionType::AngleF64Rad),
-        ));
+        rotation
+            .parameter_values
+            .push(ParameterValue::Expression(ParameterExpression::variable(
+                "theta",
+                ExpressionType::AngleF64Rad,
+            )));
         circuit.operations.push(Operation::Gate(rotation));
         assert!(matches!(
             optimize_qci_circuit(
