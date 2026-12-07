@@ -545,7 +545,8 @@ pub fn generate_candidates(
                 if !sum.is_finite() || residual != 0.0 {
                     continue;
                 }
-                let mut replacement_gate = GateOperation::new(Gate::Rz, left.targets.clone());
+                if sum != 0.0 {
+                    let mut replacement_gate = GateOperation::new(Gate::Rz, left.targets.clone());
                 replacement_gate.params.push(Parameter::angle_radians(sum));
                 replacement_gate.controls = left.controls.clone();
                 let source_operation_ids = [
@@ -588,7 +589,8 @@ pub fn generate_candidates(
                         operations_removed: 1,
                     },
                 });
-                continue;
+                    continue;
+                }
             }
         }
 
