@@ -437,7 +437,7 @@ pub fn generate_candidates(
                     });
                     continue;
                 };
-                                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     result.rejected.push(RejectedCandidate {
                         source_indices: [index, index + 1],
                         rule_id,
@@ -523,7 +523,7 @@ pub fn generate_candidates(
                     });
                     continue;
                 };
-                                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     result.rejected.push(RejectedCandidate {
                         source_indices: [index, index + 1],
                         rule_id: descriptor.id,
