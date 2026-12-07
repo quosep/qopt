@@ -365,7 +365,7 @@ pub fn generate_candidates(
                     });
                     continue;
                 };
-                                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     result.rejected.push(RejectedCandidate {
                         source_indices: [index, index + 1],
                         rule_id,
@@ -607,7 +607,7 @@ pub fn generate_candidates(
             continue;
         };
 
-                if descriptor.theorem_ref.is_empty() {
+        if descriptor.theorem_ref.is_empty() {
             result.rejected.push(RejectedCandidate {
                 source_indices: [index, index + 1],
                 rule_id,
@@ -639,8 +639,12 @@ pub fn generate_candidates(
         } else {
             descriptor.circuit_context_theorem_ref
         };
-        let fingerprint =
-            candidate_fingerprint(circuit, catalog.qproof_version, descriptor, [index, index + 1]);
+        let fingerprint = candidate_fingerprint(
+            circuit,
+            catalog.qproof_version,
+            descriptor,
+            [index, index + 1],
+        );
 
         result.candidates.push(RewriteCandidate {
             fingerprint_version: 3,
