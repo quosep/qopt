@@ -6,6 +6,7 @@ description = "Proof-aware quantum circuit optimization proposals for Quosep"
 license = "Apache-2.0"
 
 [dependencies]
+# QProof pin includes the parameterized Rz composition rule descriptor.
 quosep-qci = { git = "https://github.com/quosep/qci", rev = "58230c4e90c189a62f125ded9116c4f4eea54140" }
 quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "78ebf015c9f294999e2d465988ba8fba45a97f7f" }
 sha2 = "0.10"
