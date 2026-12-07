@@ -566,6 +566,7 @@ pub fn generate_candidates(
                     theorem_ref: descriptor.theorem_ref,
                     circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
                     qproof_version: catalog.qproof_version,
+                    qproof_source_revision: catalog.qproof_source_revision,
                     source_indices: [index, index + 1],
                     source_operation_ids,
                     replacement: vec![replacement_gate],
