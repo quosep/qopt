@@ -5,20 +5,21 @@ use std::collections::HashSet;
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, GateSymbol, MultiQubitRuleDescriptor,
-    ParameterizedRuleDescriptor, CONTROLLED_SWAP_RULE_V1, CZ_INVOLUTION_RULE_V1,
-    ROTATION_Z_COMPOSITION_RULE_V1, RULES_V1, SWAP_INVOLUTION_RULE_V1,
+    ParameterizedRuleDescriptor, CONTROLLED_SWAP_RULE, CZ_INVOLUTION_RULE,
+    ROTATION_Z_COMPOSITION_RULE, RULES, SWAP_INVOLUTION_RULE,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-/// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "78ebf015c9f294999e2d465988ba8fba45a97f7f";
+/// The immutable QProof qproof_version whose catalog is embedded by this QOpt build.
+pub const QPROOF_SOURCE_REVISION: &str = "ea29a25f9a9a2805bb16bca37c4f42ece068dd95";
+pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProofCatalog {
-    revision: &'static str,
+    qproof_version: &'static str,
     rules: Vec<RuleDescriptor>,
     controlled_swap_rule: Option<ControlledRuleDescriptor>,
     multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
@@ -27,14 +28,14 @@ pub struct ProofCatalog {
 }
 
 impl ProofCatalog {
-    /// Returns the canonical QProof v1 catalog from the pinned shared crate.
-    pub fn qproof_v1() -> Self {
+    /// Returns the canonical catalog from the pinned QProof SemVer release from the pinned shared crate.
+    pub fn qproof() -> Self {
         Self {
-            revision: QPROOF_CATALOG_REVISION,
-            rules: RULES_V1.to_vec(),
-            controlled_swap_rule: Some(CONTROLLED_SWAP_RULE_V1),
-            multi_qubit_rules: vec![CZ_INVOLUTION_RULE_V1, SWAP_INVOLUTION_RULE_V1],
-            rotation_z_composition_rule: Some(ROTATION_Z_COMPOSITION_RULE_V1),
+            qproof_version: QPROOF_SOURCE_REVISION,
+            rules: RULES.to_vec(),
+            controlled_swap_rule: Some(CONTROLLED_SWAP_RULE),
+            multi_qubit_rules: vec![CZ_INVOLUTION_RULE, SWAP_INVOLUTION_RULE],
+            rotation_z_composition_rule: Some(ROTATION_Z_COMPOSITION_RULE),
             trusted: true,
         }
     }
@@ -44,30 +45,30 @@ impl ProofCatalog {
     /// Matching rule names and theorem-reference strings are insufficient to
     /// establish that a catalog was kernel-checked. Only the built-in pinned
     /// QProof catalog is marked trusted by this crate.
-    pub fn from_untrusted(revision: &'static str, rules: Vec<RuleDescriptor>) -> Self {
-        Self::from_untrusted_with_controlled_swap_rule(revision, rules, None)
+    pub fn from_untrusted(qproof_version: &'static str, rules: Vec<RuleDescriptor>) -> Self {
+        Self::from_untrusted_with_controlled_swap_rule(qproof_version, rules, None)
     }
 
     /// Creates an untrusted catalog with an optional controlled-SWAP descriptor.
     /// Even a descriptor copied from the built-in catalog remains unverified.
     pub fn from_untrusted_with_controlled_swap_rule(
-        revision: &'static str,
+        qproof_version: &'static str,
         rules: Vec<RuleDescriptor>,
         controlled_swap_rule: Option<ControlledRuleDescriptor>,
     ) -> Self {
-        Self::from_untrusted_with_rules(revision, rules, controlled_swap_rule, Vec::new())
+        Self::from_untrusted_with_rules(qproof_version, rules, controlled_swap_rule, Vec::new())
     }
 
     /// Creates an untrusted catalog containing the complete descriptor families.
     /// Even descriptors copied from the built-in catalog remain unverified.
     pub fn from_untrusted_with_rules(
-        revision: &'static str,
+        qproof_version: &'static str,
         rules: Vec<RuleDescriptor>,
         controlled_swap_rule: Option<ControlledRuleDescriptor>,
         multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
     ) -> Self {
         Self::from_untrusted_with_all_rules(
-            revision,
+            qproof_version,
             rules,
             controlled_swap_rule,
             multi_qubit_rules,
@@ -76,14 +77,14 @@ impl ProofCatalog {
     }
 
     pub fn from_untrusted_with_all_rules(
-        revision: &'static str,
+        qproof_version: &'static str,
         rules: Vec<RuleDescriptor>,
         controlled_swap_rule: Option<ControlledRuleDescriptor>,
         multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
         rotation_z_composition_rule: Option<ParameterizedRuleDescriptor>,
     ) -> Self {
         Self {
-            revision,
+            qproof_version,
             rules,
             controlled_swap_rule,
             multi_qubit_rules,
@@ -92,8 +93,8 @@ impl ProofCatalog {
         }
     }
 
-    pub fn revision(&self) -> &'static str {
-        self.revision
+    pub fn qproof_version(&self) -> &'static str {
+        self.qproof_version
     }
 
     pub fn rules(&self) -> &[RuleDescriptor] {
@@ -131,16 +132,15 @@ pub struct StructuralDelta {
     pub operations_removed: usize,
 }
 
-/// A proposal only. QOpt v1 never applies this replacement to the input circuit.
+/// A proposal only. QOpt only proposes and never applies this replacement to the input circuit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RewriteCandidate {
     pub fingerprint_version: u32,
     pub fingerprint: [u8; 32],
     pub rule_id: RuleId,
-    pub rule_version: u32,
-    pub theorem_ref: &'static str,
+        pub theorem_ref: &'static str,
     pub circuit_context_theorem_ref: Option<&'static str>,
-    pub proof_catalog_revision: &'static str,
+    pub qproof_version: &'static str,
     pub source_indices: [usize; 2],
     pub source_operation_ids: [Option<String>; 2],
     pub replacement: Vec<GateOperation>,
@@ -152,7 +152,6 @@ pub struct RewriteCandidate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectionReason {
     MissingRule,
-    RuleVersionMismatch { expected: u32, actual: u32 },
     MissingTheoremReference,
     NonExactEquivalence,
 }
@@ -166,7 +165,7 @@ pub struct RejectedCandidate {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptimizationResult {
-    pub proof_catalog_revision: &'static str,
+    pub qproof_version: &'static str,
     pub candidates: Vec<RewriteCandidate>,
     pub rejected: Vec<RejectedCandidate>,
 }
@@ -219,7 +218,7 @@ pub enum ApplyCandidatesError {
 /// Applies exactly the candidates selected by their full 32-byte fingerprints.
 ///
 /// Fingerprints are resolved against a fresh deterministic generation pass on
-/// the exact input circuit and pinned QProof catalog. Unknown, duplicate,
+/// the exact input circuit and SemVer-identified QProof catalog. Unknown, duplicate,
 /// unverified, metadata-destructive, or overlapping selections are rejected.
 /// An empty selection returns an unchanged clone. The input is never mutated.
 pub fn apply_selected_candidates(
@@ -230,7 +229,7 @@ pub fn apply_selected_candidates(
         .validate()
         .map_err(|error| ApplyCandidatesError::InvalidCircuit(error.to_string()))?;
 
-    let generated = generate_candidates(circuit, &ProofCatalog::qproof_v1())
+    let generated = generate_candidates(circuit, &ProofCatalog::qproof())
         .map_err(|error| ApplyCandidatesError::InvalidCircuit(error.to_string()))?;
     let mut selected = Vec::with_capacity(fingerprints.len());
     let mut requested = HashSet::new();
@@ -342,7 +341,7 @@ pub fn generate_candidates(
         .map_err(|error| OptimizationError::InvalidCircuit(error.to_string()))?;
 
     let mut result = OptimizationResult {
-        proof_catalog_revision: catalog.revision,
+        qproof_version: catalog.qproof_version,
         candidates: Vec::new(),
         rejected: Vec::new(),
     };
@@ -360,18 +359,7 @@ pub fn generate_candidates(
                     });
                     continue;
                 };
-                if descriptor.version != 1 {
-                    result.rejected.push(RejectedCandidate {
-                        source_indices: [index, index + 1],
-                        rule_id,
-                        reason: RejectionReason::RuleVersionMismatch {
-                            expected: 1,
-                            actual: descriptor.version,
-                        },
-                    });
-                    continue;
-                }
-                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                                if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     result.rejected.push(RejectedCandidate {
                         source_indices: [index, index + 1],
                         rule_id,
@@ -396,7 +384,7 @@ pub fn generate_candidates(
                 ];
                 let fingerprint = multi_qubit_candidate_fingerprint(
                     circuit,
-                    catalog.revision,
+                    catalog.qproof_version,
                     descriptor,
                     [index, index + 1],
                 );
@@ -405,10 +393,9 @@ pub fn generate_candidates(
                     fingerprint_version: 5,
                     fingerprint,
                     rule_id,
-                    rule_version: descriptor.version,
                     theorem_ref: descriptor.theorem_ref,
                     circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
-                    proof_catalog_revision: catalog.revision,
+                    qproof_version: catalog.qproof_version,
                     source_indices: [index, index + 1],
                     source_operation_ids,
                     replacement: Vec::new(),
@@ -443,18 +430,7 @@ pub fn generate_candidates(
                     });
                     continue;
                 };
-                if descriptor.version != 1 {
-                    result.rejected.push(RejectedCandidate {
-                        source_indices: [index, index + 1],
-                        rule_id,
-                        reason: RejectionReason::RuleVersionMismatch {
-                            expected: 1,
-                            actual: descriptor.version,
-                        },
-                    });
-                    continue;
-                }
-                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                                if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     result.rejected.push(RejectedCandidate {
                         source_indices: [index, index + 1],
                         rule_id,
@@ -479,7 +455,7 @@ pub fn generate_candidates(
                 ];
                 let fingerprint = controlled_swap_candidate_fingerprint(
                     circuit,
-                    catalog.revision,
+                    catalog.qproof_version,
                     descriptor,
                     [index, index + 1],
                 );
@@ -488,10 +464,9 @@ pub fn generate_candidates(
                     fingerprint_version: 4,
                     fingerprint,
                     rule_id,
-                    rule_version: descriptor.version,
                     theorem_ref: descriptor.theorem_ref,
                     circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
-                    proof_catalog_revision: catalog.revision,
+                    qproof_version: catalog.qproof_version,
                     source_indices: [index, index + 1],
                     source_operation_ids,
                     replacement: Vec::new(),
@@ -540,18 +515,7 @@ pub fn generate_candidates(
                     });
                     continue;
                 };
-                if descriptor.version != 1 {
-                    result.rejected.push(RejectedCandidate {
-                        source_indices: [index, index + 1],
-                        rule_id: descriptor.id,
-                        reason: RejectionReason::RuleVersionMismatch {
-                            expected: 1,
-                            actual: descriptor.version,
-                        },
-                    });
-                    continue;
-                }
-                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                                if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     result.rejected.push(RejectedCandidate {
                         source_indices: [index, index + 1],
                         rule_id: descriptor.id,
@@ -583,7 +547,7 @@ pub fn generate_candidates(
                 let context_available = supports_unitary_gate_context(circuit);
                 let fingerprint = parameterized_candidate_fingerprint(
                     circuit,
-                    catalog.revision,
+                    catalog.qproof_version,
                     descriptor,
                     [index, index + 1],
                 );
@@ -591,10 +555,9 @@ pub fn generate_candidates(
                     fingerprint_version: 6,
                     fingerprint,
                     rule_id: descriptor.id,
-                    rule_version: descriptor.version,
                     theorem_ref: descriptor.theorem_ref,
                     circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
-                    proof_catalog_revision: catalog.revision,
+                    qproof_version: catalog.qproof_version,
                     source_indices: [index, index + 1],
                     source_operation_ids,
                     replacement: vec![replacement_gate],
@@ -635,18 +598,7 @@ pub fn generate_candidates(
             continue;
         };
 
-        if descriptor.version != 1 {
-            result.rejected.push(RejectedCandidate {
-                source_indices: [index, index + 1],
-                rule_id,
-                reason: RejectionReason::RuleVersionMismatch {
-                    expected: 1,
-                    actual: descriptor.version,
-                },
-            });
-            continue;
-        }
-        if descriptor.theorem_ref.is_empty() {
+                if descriptor.theorem_ref.is_empty() {
             result.rejected.push(RejectedCandidate {
                 source_indices: [index, index + 1],
                 rule_id,
@@ -679,20 +631,19 @@ pub fn generate_candidates(
             descriptor.circuit_context_theorem_ref
         };
         let fingerprint =
-            candidate_fingerprint(circuit, catalog.revision, descriptor, [index, index + 1]);
+            candidate_fingerprint(circuit, catalog.qproof_version, descriptor, [index, index + 1]);
 
         result.candidates.push(RewriteCandidate {
             fingerprint_version: 3,
             fingerprint,
             rule_id,
-            rule_version: descriptor.version,
             theorem_ref: descriptor.theorem_ref,
             circuit_context_theorem_ref: if context_theorem_ref.is_empty() {
                 None
             } else {
                 Some(context_theorem_ref)
             },
-            proof_catalog_revision: catalog.revision,
+            qproof_version: catalog.qproof_version,
             source_indices: [index, index + 1],
             source_operation_ids,
             replacement,
@@ -884,7 +835,7 @@ fn two_sum(left: f64, right: f64) -> (f64, f64) {
 
 fn parameterized_candidate_fingerprint(
     circuit: &Circuit,
-    catalog_revision: &str,
+    qproof_version: &str,
     descriptor: &ParameterizedRuleDescriptor,
     source_indices: [usize; 2],
 ) -> [u8; 32] {
@@ -899,9 +850,8 @@ fn parameterized_candidate_fingerprint(
     for operation in &circuit.operations {
         hash_operation(&mut hash, operation);
     }
-    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, qproof_version);
     hash_string(&mut hash, descriptor.id.stable_name());
-    hash.update(descriptor.version.to_le_bytes());
     hash_string(&mut hash, descriptor.theorem_ref);
     hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.precondition);
@@ -916,7 +866,7 @@ fn parameterized_candidate_fingerprint(
 
 fn controlled_swap_candidate_fingerprint(
     circuit: &Circuit,
-    catalog_revision: &str,
+    qproof_version: &str,
     descriptor: &ControlledRuleDescriptor,
     source_indices: [usize; 2],
 ) -> [u8; 32] {
@@ -931,9 +881,8 @@ fn controlled_swap_candidate_fingerprint(
     for operation in &circuit.operations {
         hash_operation(&mut hash, operation);
     }
-    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, qproof_version);
     hash_string(&mut hash, descriptor.id.stable_name());
-    hash.update(descriptor.version.to_le_bytes());
     hash_string(&mut hash, descriptor.theorem_ref);
     hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.precondition);
@@ -948,7 +897,7 @@ fn controlled_swap_candidate_fingerprint(
 
 fn multi_qubit_candidate_fingerprint(
     circuit: &Circuit,
-    catalog_revision: &str,
+    qproof_version: &str,
     descriptor: &MultiQubitRuleDescriptor,
     source_indices: [usize; 2],
 ) -> [u8; 32] {
@@ -963,9 +912,8 @@ fn multi_qubit_candidate_fingerprint(
     for operation in &circuit.operations {
         hash_operation(&mut hash, operation);
     }
-    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, qproof_version);
     hash_string(&mut hash, descriptor.id.stable_name());
-    hash.update(descriptor.version.to_le_bytes());
     hash_string(&mut hash, descriptor.theorem_ref);
     hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.precondition);
@@ -980,7 +928,7 @@ fn multi_qubit_candidate_fingerprint(
 
 fn candidate_fingerprint(
     circuit: &Circuit,
-    catalog_revision: &str,
+    qproof_version: &str,
     descriptor: &RuleDescriptor,
     source_indices: [usize; 2],
 ) -> [u8; 32] {
@@ -995,9 +943,8 @@ fn candidate_fingerprint(
     for operation in &circuit.operations {
         hash_operation(&mut hash, operation);
     }
-    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, qproof_version);
     hash_string(&mut hash, descriptor.id.stable_name());
-    hash.update(descriptor.version.to_le_bytes());
     hash_string(&mut hash, descriptor.theorem_ref);
     hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.controlled_circuit_context_theorem_ref);
@@ -1115,7 +1062,7 @@ mod tests {
     }
 
     #[test]
-    fn generates_all_qproof_v1_adjacent_candidates_in_order() {
+    fn generates_all_qproof_adjacent_candidates_in_order() {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![
             gate(Gate::X, 0, "x-1"),
@@ -1133,7 +1080,7 @@ mod tests {
             gate(Gate::H, 0, "h-2"),
         ];
         let original = circuit.clone();
-        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
 
         assert_eq!(circuit, original);
         assert_eq!(result.candidates.len(), 7);
@@ -1169,7 +1116,7 @@ mod tests {
         assert_eq!(result.candidates[0].fingerprint_version, 3);
 
         let untrusted =
-            ProofCatalog::from_untrusted("copied-but-unverified", ProofCatalog::qproof_v1().rules);
+            ProofCatalog::from_untrusted("copied-but-unverified", ProofCatalog::qproof().rules);
         let unverified = generate_candidates(&circuit, &untrusted).unwrap();
         assert_eq!(
             unverified.candidates[0].local_proof_status,
@@ -1199,7 +1146,7 @@ mod tests {
         right.controls = left.controls.clone();
         circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
 
-        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert_eq!(result.candidates.len(), 1);
         let candidate = &result.candidates[0];
         assert_eq!(candidate.rule_id, RuleId::PauliXInvolution);
@@ -1230,7 +1177,7 @@ mod tests {
 
     #[test]
     fn controlled_phase_inverse_supports_both_orders_and_untrusted_catalogs() {
-        let catalog = ProofCatalog::qproof_v1();
+        let catalog = ProofCatalog::qproof();
         for (first, second) in [(Gate::S, Gate::Sdg), (Gate::Sdg, Gate::S)] {
             let mut left = GateOperation::new(first, vec![1]);
             left.controls.push(Control {
@@ -1314,7 +1261,7 @@ mod tests {
             Operation::Gate(after),
         ];
 
-        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert_eq!(result.candidates.len(), 1);
         let candidate = &result.candidates[0];
         assert_eq!(candidate.rule_id, RuleId::ControlledSwapInvolution);
@@ -1337,7 +1284,7 @@ mod tests {
         let mut changed_controls = left.clone();
         changed_controls.controls[0].value = true;
         circuit.operations[2] = Operation::Gate(changed_controls);
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1345,7 +1292,7 @@ mod tests {
         let mut reversed_targets = left.clone();
         reversed_targets.targets = vec![2, 1];
         circuit.operations = vec![Operation::Gate(left), Operation::Gate(reversed_targets)];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1365,7 +1312,7 @@ mod tests {
             Operation::Gate(GateOperation::new(Gate::X, vec![0])),
         ];
 
-        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert_eq!(result.candidates.len(), 1);
         assert_eq!(
             result.candidates[0].local_proof_status,
@@ -1387,7 +1334,7 @@ mod tests {
         });
         circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
 
-        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert_eq!(proposals.candidates.len(), 1);
         let selected =
             apply_selected_candidates(&circuit, &[proposals.candidates[0].fingerprint]).unwrap();
@@ -1412,8 +1359,8 @@ mod tests {
         circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
         let catalog = ProofCatalog::from_untrusted_with_controlled_swap_rule(
             "copied-controlled-swap-catalog",
-            ProofCatalog::qproof_v1().rules,
-            Some(CONTROLLED_SWAP_RULE_V1),
+            ProofCatalog::qproof().rules,
+            Some(CONTROLLED_SWAP_RULE),
         );
         let result = generate_candidates(&circuit, &catalog).unwrap();
         assert_eq!(result.candidates.len(), 1);
@@ -1440,7 +1387,7 @@ mod tests {
             let mut circuit = Circuit::new(2);
             circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
 
-            let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+            let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
             assert_eq!(result.candidates.len(), 1);
             let candidate = &result.candidates[0];
             assert_eq!(candidate.rule_id, RuleId::PhaseTAdjointInverse);
@@ -1491,7 +1438,7 @@ mod tests {
                 let mut circuit = Circuit::new(2);
                 circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
 
-                let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+                let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
                 assert_eq!(result.candidates.len(), 1);
                 assert_eq!(result.candidates[0].rule_id, id);
                 assert_eq!(result.candidates[0].replacement[0].gate, Gate::I);
@@ -1520,7 +1467,7 @@ mod tests {
             });
             let mut circuit = Circuit::new(1);
             circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
-            assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+            assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
                 .unwrap()
                 .candidates
                 .is_empty());
@@ -1529,7 +1476,7 @@ mod tests {
 
     #[test]
     fn circuit_context_proofs_cover_mixed_unitary_gate_circuits() {
-        let catalog = ProofCatalog::qproof_v1();
+        let catalog = ProofCatalog::qproof();
 
         let mut two_qubits = Circuit::new(2);
         two_qubits.operations = vec![
@@ -1665,7 +1612,7 @@ mod tests {
             gate(Gate::H, 1, "h"),
             gate(Gate::X, 0, "x-2"),
         ];
-        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert!(result.candidates.is_empty());
 
         let mut controlled_left = GateOperation::new(Gate::X, vec![1]);
@@ -1682,7 +1629,7 @@ mod tests {
             Operation::Gate(controlled_left),
             Operation::Gate(controlled_right),
         ];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1690,7 +1637,7 @@ mod tests {
         let mut rotation = GateOperation::new(Gate::Rx, vec![0]);
         rotation.params.push(Parameter::angle_radians(0.25));
         circuit.operations = vec![Operation::Gate(rotation.clone()), Operation::Gate(rotation)];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1713,7 +1660,7 @@ mod tests {
                 op_id: None,
             },
         ];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1724,23 +1671,11 @@ mod tests {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
 
-        let empty = ProofCatalog::from_untrusted("test-revision", Vec::new());
+        let empty = ProofCatalog::from_untrusted("test-qproof_version", Vec::new());
         let result = generate_candidates(&circuit, &empty).unwrap();
         assert_eq!(result.rejected[0].reason, RejectionReason::MissingRule);
 
-        let mut rules = ProofCatalog::qproof_v1().rules;
-        rules[0].version = 2;
-        let catalog = ProofCatalog::from_untrusted("test-version-mismatch", rules);
-        let result = generate_candidates(&circuit, &catalog).unwrap();
-        assert_eq!(
-            result.rejected[0].reason,
-            RejectionReason::RuleVersionMismatch {
-                expected: 1,
-                actual: 2
-            }
-        );
-
-        let mut rules = ProofCatalog::qproof_v1().rules;
+        let mut rules = ProofCatalog::qproof().rules;
         rules[0].theorem_ref = "";
         let catalog = ProofCatalog::from_untrusted("test-missing-theorem", rules);
         let result = generate_candidates(&circuit, &catalog).unwrap();
@@ -1749,7 +1684,7 @@ mod tests {
             RejectionReason::MissingTheoremReference
         );
 
-        let mut rules = ProofCatalog::qproof_v1().rules;
+        let mut rules = ProofCatalog::qproof().rules;
         rules[0].equivalence = EquivalenceKind::UpToGlobalPhase;
         let catalog = ProofCatalog::from_untrusted("test-phase-only", rules);
         let result = generate_candidates(&circuit, &catalog).unwrap();
@@ -1763,7 +1698,7 @@ mod tests {
     fn fingerprints_are_deterministic_and_sensitive_to_circuit_changes() {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
-        let catalog = ProofCatalog::qproof_v1();
+        let catalog = ProofCatalog::qproof();
         let first = generate_candidates(&circuit, &catalog).unwrap();
         let second = generate_candidates(&circuit, &catalog).unwrap();
         assert_eq!(
@@ -1816,7 +1751,7 @@ mod tests {
             Operation::Gate(GateOperation::new(Gate::H, vec![0])),
         ];
         let original = circuit.clone();
-        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert_eq!(proposals.candidates.len(), 2);
 
         let selected =
@@ -1843,7 +1778,7 @@ mod tests {
             Operation::Gate(GateOperation::new(Gate::X, vec![0])),
             Operation::Gate(GateOperation::new(Gate::X, vec![0])),
         ];
-        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert!(matches!(
             apply_selected_candidates(&circuit, &[[0; 32]]),
             Err(ApplyCandidatesError::UnknownFingerprint(_))
@@ -1874,7 +1809,7 @@ mod tests {
     fn selected_candidate_application_refuses_to_discard_operation_ids() {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![gate(Gate::X, 0, "first"), gate(Gate::X, 0, "second")];
-        let proposal = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let proposal = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert!(matches!(
             apply_selected_candidates(&circuit, &[proposal.candidates[0].fingerprint]),
             Err(ApplyCandidatesError::IdentifiedOperation(_))
@@ -1902,7 +1837,7 @@ mod tests {
                 Operation::Gate(GateOperation::new(gate_kind, vec![0, 2])),
                 Operation::Gate(GateOperation::new(Gate::H, vec![1])),
             ];
-            let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+            let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
             assert_eq!(result.candidates.len(), 1);
             let candidate = &result.candidates[0];
             assert_eq!(candidate.rule_id, rule_id);
@@ -1947,7 +1882,7 @@ mod tests {
         for (left, right) in invalid_pairs {
             let mut circuit = Circuit::new(3);
             circuit.operations = vec![left, right];
-            assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+            assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
                 .unwrap()
                 .candidates
                 .is_empty());
@@ -1963,7 +1898,7 @@ mod tests {
             Operation::Gate(controlled.clone()),
             Operation::Gate(controlled),
         ];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1973,7 +1908,7 @@ mod tests {
             valid(Gate::H, vec![2]),
             valid(Gate::Cz, vec![0, 1]),
         ];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -1986,7 +1921,7 @@ mod tests {
             Operation::Gate(GateOperation::new(Gate::Cz, vec![0, 1])),
             Operation::Gate(GateOperation::new(Gate::Cz, vec![0, 1])),
         ];
-        let canonical = ProofCatalog::qproof_v1();
+        let canonical = ProofCatalog::qproof();
         let untrusted = ProofCatalog::from_untrusted_with_rules(
             "copied-multi-qubit-catalog",
             canonical.rules,
@@ -2018,7 +1953,7 @@ mod tests {
         right.controls = left.controls.clone();
         let mut circuit = Circuit::new(2);
         circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
-        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
         assert_eq!(proposals.candidates.len(), 1);
         let candidate = &proposals.candidates[0];
         assert_eq!(candidate.rule_id, RuleId::RotationZCompose);
@@ -2061,7 +1996,7 @@ mod tests {
             Operation::Gate(left.clone()),
             Operation::Gate(right.clone()),
         ];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -2071,7 +2006,7 @@ mod tests {
             value: true,
         });
         circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
-        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
             .unwrap()
             .candidates
             .is_empty());
@@ -2085,7 +2020,7 @@ mod tests {
         right.params.push(Parameter::angle_radians(0.5));
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
-        let canonical = ProofCatalog::qproof_v1();
+        let canonical = ProofCatalog::qproof();
         let untrusted = ProofCatalog::from_untrusted_with_all_rules(
             "copied-parameterized",
             canonical.rules,
@@ -2110,7 +2045,7 @@ mod tests {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![gate(Gate::X, 1, "out-of-range")];
         assert!(matches!(
-            generate_candidates(&circuit, &ProofCatalog::qproof_v1()),
+            generate_candidates(&circuit, &ProofCatalog::qproof()),
             Err(OptimizationError::InvalidCircuit(_))
         ));
     }
