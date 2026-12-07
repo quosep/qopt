@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The exact QProof source commit embedded by this QOpt build.
-pub const QPROOF_SOURCE_REVISION: &str = "ab57a6214adc27a521a86d876da8633cdd6f3dc3";
+pub const QPROOF_SOURCE_REVISION: &str = "ea123a45d304829596cdef2fa8a951cbdd8f5027";
 pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
