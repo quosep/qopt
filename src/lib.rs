@@ -561,7 +561,7 @@ pub fn generate_candidates(
                         [index, index + 1],
                     );
                     result.candidates.push(RewriteCandidate {
-                            fingerprint,
+                        fingerprint,
                         rule_id: descriptor.id,
                         theorem_ref: descriptor.theorem_ref,
                         circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
@@ -1860,7 +1860,7 @@ mod tests {
             assert_eq!(result.candidates.len(), 1);
             let candidate = &result.candidates[0];
             assert_eq!(candidate.rule_id, rule_id);
-                assert_eq!(candidate.replacement.len(), 0);
+            assert_eq!(candidate.replacement.len(), 0);
             assert!(candidate.theorem_ref.ends_with("_sound"));
             assert_eq!(
                 candidate.circuit_context_proof_status,
