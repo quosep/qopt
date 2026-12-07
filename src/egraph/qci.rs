@@ -835,6 +835,28 @@ mod tests {
     }
 
     #[test]
+    fn optimizer_preserves_canonical_numeric_parameters() {
+        let mut circuit = Circuit::new(1);
+        let mut rotation = GateOperation::new(Gate::Rz, vec![0]);
+        rotation.parameter_values.push(ParameterValue::Numeric(
+            Parameter::angle_radians(0.731),
+        ));
+        circuit.operations.push(Operation::Gate(rotation));
+
+        let result = optimize_qci_circuit(
+            &circuit,
+            SaturationLimits::default(),
+            CircuitCostModel::GateCount,
+        )
+        .unwrap();
+        let Operation::Gate(output) = &result.circuit.operations[0] else {
+            panic!("gate expected");
+        };
+        let parameters = output.resolve_parameters(&HashMap::new()).unwrap();
+        assert_eq!(parameters[0].value.to_bits(), 0.731_f64.to_bits());
+    }
+
+    #[test]
     fn symbolic_parameter_circuits_are_rejected_before_encoding() {
         let mut circuit = Circuit::new(1);
         circuit.required_features.push("parameters.symbolic".into());
