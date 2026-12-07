@@ -115,7 +115,11 @@ pub fn optimize_qci_circuit(
         .validate()
         .map_err(|error| QciEGraphError::InvalidCircuit(error.to_string()))?;
 
-    if circuit.required_features.iter().any(|feature| feature == "parameters.symbolic") {
+    if circuit
+        .required_features
+        .iter()
+        .any(|feature| feature == "parameters.symbolic")
+    {
         return Err(QciEGraphError::InvalidCircuit(
             "QOpt does not yet optimize symbolic parameter expressions; bind them first".into(),
         ));
@@ -310,18 +314,30 @@ fn encode_operation(operation: &Operation) -> String {
     match operation {
         Operation::Gate(gate) => {
             let parameters = if gate.parameter_values.is_empty() {
-                gate.params.iter().map(|parameter| parameter.value).collect::<Vec<_>>()
+                gate.params
+                    .iter()
+                    .map(|parameter| parameter.value)
+                    .collect::<Vec<_>>()
             } else {
-                gate.parameter_values.iter().map(|value| match value {
-                    ParameterValue::Numeric(parameter) => parameter.value,
-                    ParameterValue::Expression(_) => unreachable!("symbolic parameters are rejected before QOpt encoding"),
-                }).collect::<Vec<_>>()
+                gate.parameter_values
+                    .iter()
+                    .map(|value| match value {
+                        ParameterValue::Numeric(parameter) => parameter.value,
+                        ParameterValue::Expression(_) => {
+                            unreachable!("symbolic parameters are rejected before QOpt encoding")
+                        }
+                    })
+                    .collect::<Vec<_>>()
             };
             format!(
                 "gate|{}|{}|{}|{}|{}",
                 gate_tag(gate.gate),
                 encode_u32s(&gate.targets),
-                parameters.iter().map(|value| format!("{:016x}", value.to_bits())).collect::<Vec<_>>().join(","),
+                parameters
+                    .iter()
+                    .map(|value| format!("{:016x}", value.to_bits()))
+                    .collect::<Vec<_>>()
+                    .join(","),
                 gate.controls
                     .iter()
                     .map(|control| format!("{}={}", control.qubit, u8::from(control.value)))
