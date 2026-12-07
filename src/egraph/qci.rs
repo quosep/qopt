@@ -838,9 +838,9 @@ mod tests {
     fn optimizer_preserves_canonical_numeric_parameters() {
         let mut circuit = Circuit::new(1);
         let mut rotation = GateOperation::new(Gate::Rz, vec![0]);
-        rotation.parameter_values.push(ParameterValue::Numeric(
-            Parameter::angle_radians(0.731),
-        ));
+        rotation
+            .parameter_values
+            .push(ParameterValue::Numeric(Parameter::angle_radians(0.731)));
         circuit.operations.push(Operation::Gate(rotation));
 
         let result = optimize_qci_circuit(
