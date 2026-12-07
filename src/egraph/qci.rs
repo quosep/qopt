@@ -115,7 +115,7 @@ pub fn optimize_qci_circuit(
         .validate()
         .map_err(|error| QciEGraphError::InvalidCircuit(error.to_string()))?;
 
-    let catalog = ProofCatalog::qproof_v1();
+    let catalog = ProofCatalog::qproof();
     let mut graph = EGraph::with_limits(limits);
     let root = add_circuit(&mut graph, circuit)?;
     let initial_origins = (0..circuit.operations.len())
