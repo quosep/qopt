@@ -547,49 +547,49 @@ pub fn generate_candidates(
                 }
                 if sum != 0.0 {
                     let mut replacement_gate = GateOperation::new(Gate::Rz, left.targets.clone());
-                replacement_gate.params.push(Parameter::angle_radians(sum));
-                replacement_gate.controls = left.controls.clone();
-                let source_operation_ids = [
-                    circuit.operations[index].op_id().map(str::to_owned),
-                    circuit.operations[index + 1].op_id().map(str::to_owned),
-                ];
-                let context_available = supports_unitary_gate_context(circuit);
-                let fingerprint = parameterized_candidate_fingerprint(
-                    circuit,
-                    catalog.qproof_version,
-                    descriptor,
-                    [index, index + 1],
-                );
-                result.candidates.push(RewriteCandidate {
-                    fingerprint_version: 6,
-                    fingerprint,
-                    rule_id: descriptor.id,
-                    theorem_ref: descriptor.theorem_ref,
-                    circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
-                    qproof_version: catalog.qproof_version,
-                    qproof_source_revision: catalog.qproof_source_revision,
-                    source_indices: [index, index + 1],
-                    source_operation_ids,
-                    replacement: vec![replacement_gate],
-                    local_proof_status: if catalog.trusted {
-                        ProofStatus::Verified
-                    } else {
-                        ProofStatus::Unverified
-                    },
-                    circuit_context_proof_status: if !context_available {
-                        ProofStatus::Unavailable
-                    } else if catalog.trusted {
-                        ProofStatus::Verified
-                    } else {
-                        ProofStatus::Unverified
-                    },
-                    structural_delta: StructuralDelta {
-                        operations_before: 2,
-                        operations_after: 1,
-                        operations_removed: 1,
-                    },
-                });
-                    continue;
+                    replacement_gate.params.push(Parameter::angle_radians(sum));
+                    replacement_gate.controls = left.controls.clone();
+                    let source_operation_ids = [
+                        circuit.operations[index].op_id().map(str::to_owned),
+                        circuit.operations[index + 1].op_id().map(str::to_owned),
+                    ];
+                    let context_available = supports_unitary_gate_context(circuit);
+                    let fingerprint = parameterized_candidate_fingerprint(
+                        circuit,
+                        catalog.qproof_version,
+                        descriptor,
+                        [index, index + 1],
+                    );
+                    result.candidates.push(RewriteCandidate {
+                        fingerprint_version: 6,
+                        fingerprint,
+                        rule_id: descriptor.id,
+                        theorem_ref: descriptor.theorem_ref,
+                        circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
+                        qproof_version: catalog.qproof_version,
+                        qproof_source_revision: catalog.qproof_source_revision,
+                        source_indices: [index, index + 1],
+                        source_operation_ids,
+                        replacement: vec![replacement_gate],
+                        local_proof_status: if catalog.trusted {
+                            ProofStatus::Verified
+                        } else {
+                            ProofStatus::Unverified
+                        },
+                        circuit_context_proof_status: if !context_available {
+                            ProofStatus::Unavailable
+                        } else if catalog.trusted {
+                            ProofStatus::Verified
+                        } else {
+                            ProofStatus::Unverified
+                        },
+                        structural_delta: StructuralDelta {
+                            operations_before: 2,
+                            operations_after: 1,
+                            operations_removed: 1,
+                        },
+                    });
+                        continue;
                 }
             }
         }
