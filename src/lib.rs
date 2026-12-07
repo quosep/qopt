@@ -15,6 +15,7 @@ use thiserror::Error;
 /// The exact QProof source commit embedded by this QOpt build.
 pub const QPROOF_SOURCE_REVISION: &str = "ea123a45d304829596cdef2fa8a951cbdd8f5027";
 pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
+pub const QOPT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,7 +139,6 @@ pub struct StructuralDelta {
 /// A proposal only. QOpt only proposes and never applies this replacement to the input circuit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RewriteCandidate {
-    pub fingerprint_version: u32,
     pub fingerprint: [u8; 32],
     pub rule_id: RuleId,
     pub theorem_ref: &'static str,
@@ -169,6 +169,7 @@ pub struct RejectedCandidate {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptimizationResult {
+    pub qopt_version: &'static str,
     pub qproof_version: &'static str,
     pub qproof_source_revision: Option<&'static str>,
     pub candidates: Vec<RewriteCandidate>,
@@ -336,7 +337,7 @@ fn encode_fingerprint(fingerprint: &[u8; 32]) -> String {
 /// Scans adjacent QCI operations and returns proof-gated rewrite proposals.
 ///
 /// The input circuit is validated and never mutated. Candidate generation is
-/// deterministic and limited to the QProof v1 catalog, including multi-qubit rules.
+/// deterministic and limited to the SemVer-pinned QProof catalog, including multi-qubit rules.
 pub fn generate_candidates(
     circuit: &Circuit,
     catalog: &ProofCatalog,
@@ -346,6 +347,7 @@ pub fn generate_candidates(
         .map_err(|error| OptimizationError::InvalidCircuit(error.to_string()))?;
 
     let mut result = OptimizationResult {
+        qopt_version: QOPT_VERSION,
         qproof_version: catalog.qproof_version,
         qproof_source_revision: catalog.qproof_source_revision,
         candidates: Vec::new(),
@@ -396,7 +398,6 @@ pub fn generate_candidates(
                 );
                 let context_available = supports_unitary_gate_context(circuit);
                 result.candidates.push(RewriteCandidate {
-                    fingerprint_version: 5,
                     fingerprint,
                     rule_id,
                     theorem_ref: descriptor.theorem_ref,
@@ -468,7 +469,6 @@ pub fn generate_candidates(
                 );
                 let context_available = supports_controlled_swap_context(circuit);
                 result.candidates.push(RewriteCandidate {
-                    fingerprint_version: 4,
                     fingerprint,
                     rule_id,
                     theorem_ref: descriptor.theorem_ref,
@@ -561,8 +561,7 @@ pub fn generate_candidates(
                         [index, index + 1],
                     );
                     result.candidates.push(RewriteCandidate {
-                        fingerprint_version: 6,
-                        fingerprint,
+                            fingerprint,
                         rule_id: descriptor.id,
                         theorem_ref: descriptor.theorem_ref,
                         circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
@@ -649,7 +648,6 @@ pub fn generate_candidates(
         );
 
         result.candidates.push(RewriteCandidate {
-            fingerprint_version: 3,
             fingerprint,
             rule_id,
             theorem_ref: descriptor.theorem_ref,
@@ -856,7 +854,8 @@ fn parameterized_candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUOSEP-QOPT-CANDIDATE-V6-PARAMETERIZED\0");
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-PARAMETERIZED\0");
+    hash_string(&mut hash, QOPT_VERSION);
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -887,7 +886,8 @@ fn controlled_swap_candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUOSEP-QOPT-CANDIDATE-V4-CONTROLLED-SWAP\0");
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-CONTROLLED-SWAP\0");
+    hash_string(&mut hash, QOPT_VERSION);
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -918,7 +918,8 @@ fn multi_qubit_candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUOSEP-QOPT-CANDIDATE-V5-MULTI-QUBIT\0");
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-MULTI-QUBIT\0");
+    hash_string(&mut hash, QOPT_VERSION);
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -949,7 +950,8 @@ fn candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUOSEP-QOPT-CANDIDATE-V3\0");
+    hash.update(b"QUOSEP-QOPT-CANDIDATE\0");
+    hash_string(&mut hash, QOPT_VERSION);
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -1129,7 +1131,6 @@ mod tests {
             result.candidates[0].circuit_context_theorem_ref,
             Some("Quosep.QProof.pauliXRule_qci_embedded_context")
         );
-        assert_eq!(result.candidates[0].fingerprint_version, 3);
 
         let untrusted =
             ProofCatalog::from_untrusted("copied-but-unverified", ProofCatalog::qproof().rules);
@@ -1188,7 +1189,6 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(candidate.fingerprint_version, 3);
     }
 
     #[test]
@@ -1283,7 +1283,6 @@ mod tests {
         assert_eq!(candidate.rule_id, RuleId::ControlledSwapInvolution);
         assert_eq!(candidate.source_indices, [1, 2]);
         assert!(candidate.replacement.is_empty());
-        assert_eq!(candidate.fingerprint_version, 4);
         assert_eq!(candidate.local_proof_status, ProofStatus::Verified);
         assert_eq!(
             candidate.circuit_context_proof_status,
@@ -1861,8 +1860,7 @@ mod tests {
             assert_eq!(result.candidates.len(), 1);
             let candidate = &result.candidates[0];
             assert_eq!(candidate.rule_id, rule_id);
-            assert_eq!(candidate.fingerprint_version, 5);
-            assert_eq!(candidate.replacement.len(), 0);
+                assert_eq!(candidate.replacement.len(), 0);
             assert!(candidate.theorem_ref.ends_with("_sound"));
             assert_eq!(
                 candidate.circuit_context_proof_status,
@@ -1977,7 +1975,6 @@ mod tests {
         assert_eq!(proposals.candidates.len(), 1);
         let candidate = &proposals.candidates[0];
         assert_eq!(candidate.rule_id, RuleId::RotationZCompose);
-        assert_eq!(candidate.fingerprint_version, 6);
         assert_eq!(
             candidate.theorem_ref,
             "Quosep.QProof.rotationZComposeRule_sound"
