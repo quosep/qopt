@@ -2,17 +2,18 @@ pub mod egraph;
 
 use std::collections::HashSet;
 
-use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
+use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, GateSymbol, MultiQubitRuleDescriptor,
-    CONTROLLED_SWAP_RULE_V1, CZ_INVOLUTION_RULE_V1, RULES_V1, SWAP_INVOLUTION_RULE_V1,
+    ParameterizedRuleDescriptor, CONTROLLED_SWAP_RULE_V1, CZ_INVOLUTION_RULE_V1, RULES_V1,
+    ROTATION_Z_COMPOSITION_RULE_V1, SWAP_INVOLUTION_RULE_V1,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "32812b6e9d0a8c6f7a11c84c77be24f9bb582a71";
+pub const QPROOF_CATALOG_REVISION: &str = "78ebf015c9f294999e2d465988ba8fba45a97f7f";
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +22,7 @@ pub struct ProofCatalog {
     rules: Vec<RuleDescriptor>,
     controlled_swap_rule: Option<ControlledRuleDescriptor>,
     multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
+    rotation_z_composition_rule: Option<ParameterizedRuleDescriptor>,
     trusted: bool,
 }
 
@@ -32,6 +34,7 @@ impl ProofCatalog {
             rules: RULES_V1.to_vec(),
             controlled_swap_rule: Some(CONTROLLED_SWAP_RULE_V1),
             multi_qubit_rules: vec![CZ_INVOLUTION_RULE_V1, SWAP_INVOLUTION_RULE_V1],
+            rotation_z_composition_rule: Some(ROTATION_Z_COMPOSITION_RULE_V1),
             trusted: true,
         }
     }
@@ -63,11 +66,22 @@ impl ProofCatalog {
         controlled_swap_rule: Option<ControlledRuleDescriptor>,
         multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
     ) -> Self {
+        Self::from_untrusted_with_all_rules(revision, rules, controlled_swap_rule, multi_qubit_rules, None)
+    }
+
+    pub fn from_untrusted_with_all_rules(
+        revision: &'static str,
+        rules: Vec<RuleDescriptor>,
+        controlled_swap_rule: Option<ControlledRuleDescriptor>,
+        multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
+        rotation_z_composition_rule: Option<ParameterizedRuleDescriptor>,
+    ) -> Self {
         Self {
             revision,
             rules,
             controlled_swap_rule,
             multi_qubit_rules,
+            rotation_z_composition_rule,
             trusted: false,
         }
     }
@@ -90,6 +104,10 @@ impl ProofCatalog {
 
     fn multi_qubit_rule(&self, id: RuleId) -> Option<&MultiQubitRuleDescriptor> {
         self.multi_qubit_rules.iter().find(|rule| rule.id == id)
+    }
+
+    fn rotation_z_composition_rule(&self) -> Option<&ParameterizedRuleDescriptor> {
+        self.rotation_z_composition_rule.as_ref()
     }
 }
 
@@ -493,6 +511,61 @@ pub fn generate_candidates(
             }
         }
 
+        if let (Operation::Gate(left), Operation::Gate(right)) =
+            (&circuit.operations[index], &circuit.operations[index + 1])
+        {
+            if left.gate == Gate::Rz && right.gate == Gate::Rz
+                && left.targets.len() == 1 && right.targets == left.targets
+                && right.controls == left.controls && left.params.len() == 1
+                && right.params.len() == 1
+                && left.params[0].parameter_type == ParameterType::AngleF64Rad
+                && right.params[0].parameter_type == ParameterType::AngleF64Rad
+                && left.params[0].value.is_finite() && right.params[0].value.is_finite()
+            {
+                let Some(descriptor) = catalog.rotation_z_composition_rule() else {
+                    result.rejected.push(RejectedCandidate { source_indices: [index, index + 1],
+                        rule_id: RuleId::RotationZCompose, reason: RejectionReason::MissingRule });
+                    continue;
+                };
+                if descriptor.version != 1 {
+                    result.rejected.push(RejectedCandidate { source_indices: [index, index + 1],
+                        rule_id: descriptor.id, reason: RejectionReason::RuleVersionMismatch { expected: 1, actual: descriptor.version } });
+                    continue;
+                }
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                    result.rejected.push(RejectedCandidate { source_indices: [index, index + 1],
+                        rule_id: descriptor.id, reason: RejectionReason::NonExactEquivalence });
+                    continue;
+                }
+                if descriptor.theorem_ref.is_empty() || descriptor.circuit_context_theorem_ref.is_empty() {
+                    result.rejected.push(RejectedCandidate { source_indices: [index, index + 1],
+                        rule_id: descriptor.id, reason: RejectionReason::MissingTheoremReference });
+                    continue;
+                }
+                let (sum, residual) = two_sum(left.params[0].value, right.params[0].value);
+                if !sum.is_finite() || residual != 0.0 { continue; }
+                let mut replacement_gate = GateOperation::new(Gate::Rz, left.targets.clone());
+                replacement_gate.params.push(Parameter::angle_radians(sum));
+                replacement_gate.controls = left.controls.clone();
+                let source_operation_ids = [circuit.operations[index].op_id().map(str::to_owned),
+                    circuit.operations[index + 1].op_id().map(str::to_owned)];
+                let context_available = supports_unitary_gate_context(circuit);
+                let fingerprint = parameterized_candidate_fingerprint(circuit, catalog.revision, descriptor, [index, index + 1]);
+                result.candidates.push(RewriteCandidate {
+                    fingerprint_version: 6, fingerprint, rule_id: descriptor.id, rule_version: descriptor.version,
+                    theorem_ref: descriptor.theorem_ref,
+                    circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
+                    proof_catalog_revision: catalog.revision, source_indices: [index, index + 1],
+                    source_operation_ids, replacement: vec![replacement_gate],
+                    local_proof_status: if catalog.trusted { ProofStatus::Verified } else { ProofStatus::Unverified },
+                    circuit_context_proof_status: if !context_available { ProofStatus::Unavailable }
+                        else if catalog.trusted { ProofStatus::Verified } else { ProofStatus::Unverified },
+                    structural_delta: StructuralDelta { operations_before: 2, operations_after: 1, operations_removed: 1 },
+                });
+                continue;
+            }
+        }
+
         let Some((rule_id, target, replacement_gate, controls)) =
             recognize_pair(&circuit.operations[index], &circuit.operations[index + 1])
         else {
@@ -746,6 +819,36 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
         GateSymbol::Ry => Gate::Ry,
         GateSymbol::Rz => Gate::Rz,
     })
+}
+
+fn two_sum(left: f64, right: f64) -> (f64, f64) {
+    let sum = left + right;
+    let right_virtual = sum - left;
+    let residual = (left - (sum - right_virtual)) + (right - right_virtual);
+    (sum, residual)
+}
+
+fn parameterized_candidate_fingerprint(circuit: &Circuit, catalog_revision: &str,
+    descriptor: &ParameterizedRuleDescriptor, source_indices: [usize; 2]) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-V6-PARAMETERIZED\0");
+    hash_string(&mut hash, &circuit.ir_version);
+    hash.update(circuit.num_qubits.to_le_bytes());
+    hash.update(circuit.num_clbits.to_le_bytes());
+    hash_strings(&mut hash, &circuit.required_features);
+    hash_strings(&mut hash, &circuit.optional_features);
+    hash.update((circuit.operations.len() as u64).to_le_bytes());
+    for operation in &circuit.operations { hash_operation(&mut hash, operation); }
+    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, descriptor.id.stable_name());
+    hash.update(descriptor.version.to_le_bytes());
+    hash_string(&mut hash, descriptor.theorem_ref);
+    hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
+    hash_string(&mut hash, descriptor.precondition);
+    hash.update([match descriptor.equivalence { EquivalenceKind::ExactOperator => 0, EquivalenceKind::UpToGlobalPhase => 1 }]);
+    hash.update((source_indices[0] as u64).to_le_bytes());
+    hash.update((source_indices[1] as u64).to_le_bytes());
+    hash.finalize().into()
 }
 
 fn controlled_swap_candidate_fingerprint(
@@ -1837,6 +1940,67 @@ mod tests {
             result.candidates[0].circuit_context_proof_status,
             ProofStatus::Unverified
         );
+    }
+
+    #[test]
+    fn rz_composition_generates_and_applies_a_proof_gated_candidate() {
+        let mut left = GateOperation::new(Gate::Rz, vec![1]);
+        left.params.push(Parameter::angle_radians(0.25));
+        left.controls.push(Control { qubit: 0, value: false });
+        let mut right = GateOperation::new(Gate::Rz, vec![1]);
+        right.params.push(Parameter::angle_radians(0.5));
+        right.controls = left.controls.clone();
+        let mut circuit = Circuit::new(2);
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert_eq!(proposals.candidates.len(), 1);
+        let candidate = &proposals.candidates[0];
+        assert_eq!(candidate.rule_id, RuleId::RotationZCompose);
+        assert_eq!(candidate.fingerprint_version, 6);
+        assert_eq!(candidate.theorem_ref, "Quosep.QProof.rotationZComposeRule_sound");
+        assert_eq!(candidate.circuit_context_theorem_ref, Some("Quosep.QProof.rotationZComposeRule_qci_context"));
+        assert_eq!(candidate.local_proof_status, ProofStatus::Verified);
+        assert_eq!(candidate.circuit_context_proof_status, ProofStatus::Verified);
+        assert_eq!(candidate.replacement[0].params[0].value, 0.75);
+        let applied = apply_selected_candidates(&circuit, &[candidate.fingerprint]).unwrap();
+        assert_eq!(applied.circuit.operations.len(), 1);
+        let Operation::Gate(output) = &applied.circuit.operations[0] else { panic!("expected Rz"); };
+        assert_eq!(output.gate, Gate::Rz);
+        assert_eq!(output.params[0].value, 0.75);
+        assert_eq!(applied.operation_provenance[0].source_operation_indices, vec![0, 1]);
+    }
+
+    #[test]
+    fn rz_composition_rejects_inexact_f64_sums_and_mismatched_controls() {
+        let mut left = GateOperation::new(Gate::Rz, vec![0]);
+        left.params.push(Parameter::angle_radians(1.0e16));
+        let mut right = GateOperation::new(Gate::Rz, vec![0]);
+        right.params.push(Parameter::angle_radians(1.0));
+        let mut circuit = Circuit::new(2);
+        circuit.operations = vec![Operation::Gate(left.clone()), Operation::Gate(right.clone())];
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap().candidates.is_empty());
+        right.params[0].value = 0.5;
+        right.controls.push(Control { qubit: 1, value: true });
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap().candidates.is_empty());
+    }
+
+    #[test]
+    fn copied_parameterized_descriptor_remains_unverified() {
+        let mut left = GateOperation::new(Gate::Rz, vec![0]);
+        left.params.push(Parameter::angle_radians(0.25));
+        let mut right = GateOperation::new(Gate::Rz, vec![0]);
+        right.params.push(Parameter::angle_radians(0.5));
+        let mut circuit = Circuit::new(1);
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+        let canonical = ProofCatalog::qproof_v1();
+        let untrusted = ProofCatalog::from_untrusted_with_all_rules("copied-parameterized",
+            canonical.rules, canonical.controlled_swap_rule, canonical.multi_qubit_rules,
+            canonical.rotation_z_composition_rule);
+        let result = generate_candidates(&circuit, &untrusted).unwrap();
+        assert_eq!(result.candidates.len(), 1);
+        assert_eq!(result.candidates[0].local_proof_status, ProofStatus::Unverified);
+        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unverified);
     }
 
     #[test]
