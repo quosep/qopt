@@ -29,7 +29,7 @@ pub struct ProofCatalog {
 }
 
 impl ProofCatalog {
-    /// Returns the canonical catalog from the pinned QProof SemVer release from the pinned shared crate.
+    /// Returns the canonical catalog from the pinned QProof SemVer release.
     pub fn qproof() -> Self {
         Self {
             qproof_version: QPROOF_VERSION,
@@ -71,7 +71,6 @@ impl ProofCatalog {
     ) -> Self {
         Self::from_untrusted_with_all_rules(
             qproof_version,
-            qproof_source_revision: None,
             rules,
             controlled_swap_rule,
             multi_qubit_rules,
@@ -88,6 +87,7 @@ impl ProofCatalog {
     ) -> Self {
         Self {
             qproof_version,
+            qproof_source_revision: None,
             rules,
             controlled_swap_rule,
             multi_qubit_rules,
@@ -474,6 +474,7 @@ pub fn generate_candidates(
                     theorem_ref: descriptor.theorem_ref,
                     circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
                     qproof_version: catalog.qproof_version,
+                    qproof_source_revision: catalog.qproof_source_revision,
                     source_indices: [index, index + 1],
                     source_operation_ids,
                     replacement: Vec::new(),
