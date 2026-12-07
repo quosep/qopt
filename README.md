@@ -25,6 +25,8 @@ The controlled single-qubit, T/Tdg, and controlled-SWAP integration and equality
 - Structured rejections for missing/stale/incompatible proof metadata.
 - Only the built-in pinned QProof catalog is trusted; caller-supplied catalogs remain Unverified even when their names and theorem-reference strings match.
 
+Parameterized Rz composition is also proof-gated through QProof's `rotation.rz.compose` descriptor. Adjacent Rz gates on the same target with identical ordered controls are proposed as one Rz gate with the summed angle. Because the Lean theorem is stated over real angles while QCI stores `f64`, QOpt only marks the candidate verified when an error-free floating-point addition confirms that the stored result equals the exact sum of the two represented inputs; non-finite or inexact sums are not proposed. The candidate fingerprint includes the complete source circuit and the parameterized theorem metadata. Explicit application retains the same source-ID safeguards and provenance as other rewrites.
+
 ## Explicit candidate selection
 
 `apply_selected_candidates(circuit, fingerprints)` applies exactly the requested candidate fingerprints and no others. Fingerprints are resolved against a fresh generation pass for the exact input circuit and the pinned QProof catalog, so a fingerprint from a different circuit/catalog snapshot is rejected. Multiple fingerprints may be supplied in one call.
