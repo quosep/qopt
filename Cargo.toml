@@ -1,13 +1,13 @@
 [package]
 name = "quosep-qopt"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "Proof-aware quantum circuit optimization proposals for Quosep"
 license = "Apache-2.0"
 
 [dependencies]
 # QProof definitions inherit the pinned QProof package SemVer.
-quosep-qci = { git = "https://github.com/quosep/qci", rev = "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674" }
+quosep-qci = { git = "https://github.com/quosep/qci", rev = "e449fa5bc9743557078e98579f15b56059ad557e" }
 quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ea123a45d304829596cdef2fa8a951cbdd8f5027" }
 sha2 = "0.10"
 thiserror = "2"
