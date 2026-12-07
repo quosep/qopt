@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType, ParameterValue};
+use quosep_qci::{
+    Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType, ParameterValue,
+};
 
 use super::{
     extract, saturate, EGraph, EGraphError, ENode, ExtractError, ExtractedExpr, Extraction,
@@ -345,7 +347,7 @@ fn encode_operation(operation: &Operation) -> String {
                     .join(","),
                 encode_optional_string(gate.op_id.as_deref()),
             )
-        },
+        }
         Operation::Measure {
             qubit,
             target,
