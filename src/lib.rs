@@ -856,7 +856,7 @@ fn parameterized_candidate_fingerprint(
     let mut hash = Sha256::new();
     hash.update(b"QUOSEP-QOPT-CANDIDATE-PARAMETERIZED\0");
     hash_string(&mut hash, QOPT_VERSION);
-    hash_string(&mut hash, &circuit.ir_version);
+    hash_string(&mut hash, &circuit.qci_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
     hash_strings(&mut hash, &circuit.required_features);
@@ -888,7 +888,7 @@ fn controlled_swap_candidate_fingerprint(
     let mut hash = Sha256::new();
     hash.update(b"QUOSEP-QOPT-CANDIDATE-CONTROLLED-SWAP\0");
     hash_string(&mut hash, QOPT_VERSION);
-    hash_string(&mut hash, &circuit.ir_version);
+    hash_string(&mut hash, &circuit.qci_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
     hash_strings(&mut hash, &circuit.required_features);
@@ -920,7 +920,7 @@ fn multi_qubit_candidate_fingerprint(
     let mut hash = Sha256::new();
     hash.update(b"QUOSEP-QOPT-CANDIDATE-MULTI-QUBIT\0");
     hash_string(&mut hash, QOPT_VERSION);
-    hash_string(&mut hash, &circuit.ir_version);
+    hash_string(&mut hash, &circuit.qci_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
     hash_strings(&mut hash, &circuit.required_features);
@@ -952,7 +952,7 @@ fn candidate_fingerprint(
     let mut hash = Sha256::new();
     hash.update(b"QUOSEP-QOPT-CANDIDATE\0");
     hash_string(&mut hash, QOPT_VERSION);
-    hash_string(&mut hash, &circuit.ir_version);
+    hash_string(&mut hash, &circuit.qci_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
     hash_strings(&mut hash, &circuit.required_features);
