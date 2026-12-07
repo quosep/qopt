@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType};
+use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType, ParameterValue};
 
 use super::{
     extract, saturate, EGraph, EGraphError, ENode, ExtractError, ExtractedExpr, Extraction,
@@ -114,6 +114,12 @@ pub fn optimize_qci_circuit(
     circuit
         .validate()
         .map_err(|error| QciEGraphError::InvalidCircuit(error.to_string()))?;
+
+    if circuit.required_features.iter().any(|feature| feature == "parameters.symbolic") {
+        return Err(QciEGraphError::InvalidCircuit(
+            "QOpt does not yet optimize symbolic parameter expressions; bind them first".into(),
+        ));
+    }
 
     let catalog = ProofCatalog::qproof();
     let mut graph = EGraph::with_limits(limits);
@@ -302,22 +308,28 @@ fn encode_strings(values: &[String]) -> String {
 
 fn encode_operation(operation: &Operation) -> String {
     match operation {
-        Operation::Gate(gate) => format!(
-            "gate|{}|{}|{}|{}|{}",
-            gate_tag(gate.gate),
-            encode_u32s(&gate.targets),
-            gate.params
-                .iter()
-                .map(|parameter| format!("{:016x}", parameter.value.to_bits()))
-                .collect::<Vec<_>>()
-                .join(","),
-            gate.controls
-                .iter()
-                .map(|control| format!("{}={}", control.qubit, u8::from(control.value)))
-                .collect::<Vec<_>>()
-                .join(","),
-            encode_optional_string(gate.op_id.as_deref()),
-        ),
+        Operation::Gate(gate) => {
+            let parameters = if gate.parameter_values.is_empty() {
+                gate.params.iter().map(|parameter| parameter.value).collect::<Vec<_>>()
+            } else {
+                gate.parameter_values.iter().map(|value| match value {
+                    ParameterValue::Numeric(parameter) => parameter.value,
+                    ParameterValue::Expression(_) => unreachable!("symbolic parameters are rejected before QOpt encoding"),
+                }).collect::<Vec<_>>()
+            };
+            format!(
+                "gate|{}|{}|{}|{}|{}",
+                gate_tag(gate.gate),
+                encode_u32s(&gate.targets),
+                parameters.iter().map(|value| format!("{:016x}", value.to_bits())).collect::<Vec<_>>().join(","),
+                gate.controls
+                    .iter()
+                    .map(|control| format!("{}={}", control.qubit, u8::from(control.value)))
+                    .collect::<Vec<_>>()
+                    .join(","),
+                encode_optional_string(gate.op_id.as_deref()),
+            )
+        },
         Operation::Measure {
             qubit,
             target,
