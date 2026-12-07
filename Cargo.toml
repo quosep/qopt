@@ -8,6 +8,6 @@ license = "Apache-2.0"
 [dependencies]
 # QProof definitions inherit the pinned QProof package SemVer.
 quosep-qci = { git = "https://github.com/quosep/qci", rev = "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674" }
-quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ab57a6214adc27a521a86d876da8633cdd6f3dc3" }
+quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ea123a45d304829596cdef2fa8a951cbdd8f5027" }
 sha2 = "0.10"
 thiserror = "2"
