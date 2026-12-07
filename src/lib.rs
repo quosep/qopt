@@ -1483,10 +1483,14 @@ mod tests {
             });
             let mut circuit = Circuit::new(1);
             circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
-            assert!(generate_candidates(&circuit, &ProofCatalog::qproof())
-                .unwrap()
-                .candidates
-                .is_empty());
+            let result = generate_candidates(&circuit, &ProofCatalog::qproof()).unwrap();
+            if gate == Gate::Rz {
+                assert_eq!(result.candidates.len(), 1);
+                assert_eq!(result.candidates[0].rule_id, RuleId::RotationZCompose);
+                assert_eq!(result.candidates[0].replacement[0].params[0].value, 0.25);
+            } else {
+                assert!(result.candidates.is_empty());
+            }
         }
     }
 
