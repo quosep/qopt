@@ -2,7 +2,7 @@
 
 QOpt is the proof-aware circuit optimization component of Quosep.
 
-**Status:** Deterministic proof-gated candidate generation, explicit candidate selection/application, and bounded equality saturation are implemented. QOpt validates QCI input and emits deterministic candidates from the pinned QProof v1 catalog. It supports adjacent single-qubit rewrite pairs and controlled-SWAP cancellation. The input circuit is never mutated; application returns a separate circuit.
+**Status:** Deterministic proof-gated candidate generation, explicit candidate selection/application, and bounded equality saturation are implemented. QOpt validates QCI 1.1 input, preserves canonical numeric parameter values, and emits deterministic candidates from the pinned QProof v1 catalog. It supports adjacent single-qubit rewrite pairs and controlled-SWAP cancellation. The input circuit is never mutated; application returns a separate circuit. QOpt currently rejects symbolic parameter expressions rather than risk losing their semantics during e-graph encoding.
 
 QOpt consumes the shared `quosep-qproof-catalog` Rust crate from QProof source revision `3ec839aac53214cc8e818aa6cec03d0d3b8f782a`. The crate is the canonical source for stable rule IDs, versions, ordered gate patterns, replacements, theorem references, and preconditions; QOpt does not maintain a duplicate rule table. The arbitrary-context single-qubit and controlled-SWAP Lean declarations, build, and axiom audit passed in [QProof CI](https://github.com/quosep/qproof/actions/runs/47779319946); QOpt formatting, Clippy, and tests against that revision passed in [QOpt CI](https://github.com/quosep/qopt/actions/runs/47779330776). The accepted Lean axiom set is `propext`, `Classical.choice`, and `Quot.sound`.
 
@@ -14,7 +14,7 @@ The controlled single-qubit, T/Tdg, and controlled-SWAP integration and equality
 
 ## Scope
 
-- QCI 1.0 validation before scanning.
+- QCI 1.1 validation before scanning; canonical numeric parameters are supported, while `parameters.symbolic` circuits are explicitly rejected until symbolic rewrites are implemented.
 - Pauli involutions, S/Sdg inverse in both orders, T/Tdg inverse in both orders, $S^2=Z$, and $H^2=I$.
 - Controlled-SWAP cancellation for adjacent operations with identical ordered targets and identical positive/negative controls. The circuit context may contain any valid QCI gate operations; measurement, reset, barriers, classical bits, and feature-declared circuits remain outside the unitary state-vector context contract.
 - Strict adjacency and parameter-free gates; single-qubit pairs share one target, while controlled-SWAP pairs share the same ordered two-target list and control predicates.
