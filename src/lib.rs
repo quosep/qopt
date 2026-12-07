@@ -12,7 +12,7 @@ pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-/// The immutable QProof qproof_version whose catalog is embedded by this QOpt build.
+/// The exact QProof source commit embedded by this QOpt build.
 pub const QPROOF_SOURCE_REVISION: &str = "ea29a25f9a9a2805bb16bca37c4f42ece068dd95";
 pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
@@ -20,6 +20,7 @@ pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProofCatalog {
     qproof_version: &'static str,
+    qproof_source_revision: Option<&'static str>,
     rules: Vec<RuleDescriptor>,
     controlled_swap_rule: Option<ControlledRuleDescriptor>,
     multi_qubit_rules: Vec<MultiQubitRuleDescriptor>,
@@ -31,7 +32,8 @@ impl ProofCatalog {
     /// Returns the canonical catalog from the pinned QProof SemVer release from the pinned shared crate.
     pub fn qproof() -> Self {
         Self {
-            qproof_version: QPROOF_SOURCE_REVISION,
+            qproof_version: QPROOF_VERSION,
+            qproof_source_revision: Some(QPROOF_SOURCE_REVISION),
             rules: RULES.to_vec(),
             controlled_swap_rule: Some(CONTROLLED_SWAP_RULE),
             multi_qubit_rules: vec![CZ_INVOLUTION_RULE, SWAP_INVOLUTION_RULE],
@@ -69,6 +71,7 @@ impl ProofCatalog {
     ) -> Self {
         Self::from_untrusted_with_all_rules(
             qproof_version,
+            qproof_source_revision: None,
             rules,
             controlled_swap_rule,
             multi_qubit_rules,
@@ -138,9 +141,10 @@ pub struct RewriteCandidate {
     pub fingerprint_version: u32,
     pub fingerprint: [u8; 32],
     pub rule_id: RuleId,
-        pub theorem_ref: &'static str,
+    pub theorem_ref: &'static str,
     pub circuit_context_theorem_ref: Option<&'static str>,
     pub qproof_version: &'static str,
+    pub qproof_source_revision: Option<&'static str>,
     pub source_indices: [usize; 2],
     pub source_operation_ids: [Option<String>; 2],
     pub replacement: Vec<GateOperation>,
@@ -166,6 +170,7 @@ pub struct RejectedCandidate {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OptimizationResult {
     pub qproof_version: &'static str,
+    pub qproof_source_revision: Option<&'static str>,
     pub candidates: Vec<RewriteCandidate>,
     pub rejected: Vec<RejectedCandidate>,
 }
@@ -342,6 +347,7 @@ pub fn generate_candidates(
 
     let mut result = OptimizationResult {
         qproof_version: catalog.qproof_version,
+        qproof_source_revision: catalog.qproof_source_revision,
         candidates: Vec::new(),
         rejected: Vec::new(),
     };
@@ -396,6 +402,7 @@ pub fn generate_candidates(
                     theorem_ref: descriptor.theorem_ref,
                     circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
                     qproof_version: catalog.qproof_version,
+                    qproof_source_revision: catalog.qproof_source_revision,
                     source_indices: [index, index + 1],
                     source_operation_ids,
                     replacement: Vec::new(),
@@ -644,6 +651,7 @@ pub fn generate_candidates(
                 Some(context_theorem_ref)
             },
             qproof_version: catalog.qproof_version,
+            qproof_source_revision: catalog.qproof_source_revision,
             source_indices: [index, index + 1],
             source_operation_ids,
             replacement,
@@ -1671,7 +1679,7 @@ mod tests {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
 
-        let empty = ProofCatalog::from_untrusted("test-qproof_version", Vec::new());
+        let empty = ProofCatalog::from_untrusted("test-untrusted-catalog", Vec::new());
         let result = generate_candidates(&circuit, &empty).unwrap();
         assert_eq!(result.rejected[0].reason, RejectionReason::MissingRule);
 
