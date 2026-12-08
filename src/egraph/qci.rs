@@ -533,6 +533,7 @@ fn decode_circuit_expr(expression: &ExtractedExpr) -> Result<Circuit, QciEGraphE
         required_features,
         optional_features,
         operations,
+        blocks: Vec::new(),
     })
 }
 
