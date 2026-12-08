@@ -53,3 +53,6 @@ https://github.com/quosep/docs/blob/main/specifications/qopt.md
 
 Accepted architecture decision:
 https://github.com/quosep/docs/blob/main/decisions/0005-qopt-proof-gating.md
+
+
+QOpt currently rejects circuits containing QCI operation blocks (`dynamic.classical_if`). The e-graph optimizer remains limited to straight-line unitary circuits; it will not flatten mutually exclusive branches or claim equivalence across control flow.
