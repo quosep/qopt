@@ -346,6 +346,12 @@ pub fn generate_candidates(
         .validate()
         .map_err(|error| OptimizationError::InvalidCircuit(error.to_string()))?;
 
+    if !circuit.blocks.is_empty() {
+        return Err(OptimizationError::InvalidCircuit(
+            "QOpt does not yet optimize dynamic classical-control blocks".into(),
+        ));
+    }
+
     let mut result = OptimizationResult {
         qopt_version: QOPT_VERSION,
         qproof_version: catalog.qproof_version,
