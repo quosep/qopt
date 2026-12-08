@@ -1052,7 +1052,12 @@ fn hash_operation(hash: &mut Sha256, operation: &Operation) {
             }
             hash_optional_string(hash, op_id.as_deref());
         }
-        Operation::IfElse { condition, then_block, else_block, op_id } => {
+        Operation::IfElse {
+            condition,
+            then_block,
+            else_block,
+            op_id,
+        } => {
             hash.update([4]);
             hash_string(hash, &format!("{condition:?}"));
             hash.update(then_block.to_le_bytes());
