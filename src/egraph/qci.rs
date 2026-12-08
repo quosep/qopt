@@ -117,6 +117,12 @@ pub fn optimize_qci_circuit(
         .validate()
         .map_err(|error| QciEGraphError::InvalidCircuit(error.to_string()))?;
 
+    if !circuit.blocks.is_empty() {
+        return Err(QciEGraphError::InvalidCircuit(
+            "QOpt does not yet optimize dynamic classical-control blocks".into(),
+        ));
+    }
+
     if circuit
         .required_features
         .iter()
@@ -362,6 +368,13 @@ fn encode_operation(operation: &Operation) -> String {
         Operation::Barrier { qubits, op_id } => format!(
             "barrier|{}|{}",
             encode_u32s(qubits),
+            encode_optional_string(op_id.as_deref()),
+        ),
+        Operation::IfElse { condition, then_block, else_block, op_id } => format!(
+            "ifelse|{:?}|{}|{:?}|{}",
+            condition,
+            then_block,
+            else_block,
             encode_optional_string(op_id.as_deref()),
         ),
     }
