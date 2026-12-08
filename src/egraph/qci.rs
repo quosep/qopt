@@ -370,7 +370,12 @@ fn encode_operation(operation: &Operation) -> String {
             encode_u32s(qubits),
             encode_optional_string(op_id.as_deref()),
         ),
-        Operation::IfElse { condition, then_block, else_block, op_id } => format!(
+        Operation::IfElse {
+            condition,
+            then_block,
+            else_block,
+            op_id,
+        } => format!(
             "ifelse|{:?}|{}|{:?}|{}",
             condition,
             then_block,
