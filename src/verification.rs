@@ -9,9 +9,7 @@ use quosep_qcec::{check_equivalence_sat, CheckError, EquivalenceResult};
 use quosep_qci::Circuit;
 use thiserror::Error;
 
-use crate::egraph::qci::{
-    optimize_qci_circuit, CircuitCostModel, QciEGraphError, QciEGraphResult,
-};
+use crate::egraph::qci::{optimize_qci_circuit, CircuitCostModel, QciEGraphError, QciEGraphResult};
 use crate::egraph::SaturationLimits;
 
 /// Optimization output together with an independent QCEC equivalence result.
