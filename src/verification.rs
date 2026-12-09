@@ -5,8 +5,8 @@
 //! outcome for circuits containing gates outside QCEC's reversible-permutation
 //! semantics; it is never treated as proof of equivalence.
 
-use quosep_qci::Circuit;
 use quosep_qcec::{check_equivalence_sat, CheckError, EquivalenceResult};
+use quosep_qci::Circuit;
 use thiserror::Error;
 
 use crate::egraph::qci::{
@@ -60,8 +60,8 @@ pub fn optimize_qci_circuit_checked(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quosep_qcec::EquivalenceStatus;
     use quosep_qci::{Gate, GateOperation, Operation};
-    use quosep_qcec::{EquivalenceStatus};
 
     fn limits() -> SaturationLimits {
         SaturationLimits {
@@ -79,12 +79,8 @@ mod tests {
             Operation::Gate(GateOperation::new(Gate::X, vec![0])),
         ];
 
-        let checked = optimize_qci_circuit_checked(
-            &circuit,
-            limits(),
-            CircuitCostModel::GateCount,
-        )
-        .unwrap();
+        let checked =
+            optimize_qci_circuit_checked(&circuit, limits(), CircuitCostModel::GateCount).unwrap();
 
         assert!(checked.optimization.circuit.operations.is_empty());
         assert_eq!(checked.equivalence.status, EquivalenceStatus::Equivalent);
