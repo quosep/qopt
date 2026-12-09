@@ -1,4 +1,5 @@
 pub mod egraph;
+pub mod verification;
 
 use std::collections::HashSet;
 
