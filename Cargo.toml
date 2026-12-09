@@ -7,7 +7,9 @@ license = "Apache-2.0"
 
 [dependencies]
 # QProof definitions inherit the pinned QProof package SemVer.
-quosep-qci = { git = "https://github.com/quosep/qci", rev = "31eeebd29d24e749f08ff4d49d131dfb54da0ba7" }
+# QOpt and QCEC share one exact QCI revision so Circuit types unify.
+quosep-qci = { git = "https://github.com/quosep/qci", rev = "8a0b728f2c209e9c887195cce596e8c792ca5b8e" }
 quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ea123a45d304829596cdef2fa8a951cbdd8f5027" }
+quosep-qcec = { git = "https://github.com/quosep/qcec", rev = "b8b7f7d3e9ca00826fc06ce53fbbade8f52d7aeb" }
 sha2 = "0.10"
 thiserror = "2"
