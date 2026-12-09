@@ -81,7 +81,10 @@ mod tests {
         let checked =
             optimize_qci_circuit_checked(&circuit, limits(), CircuitCostModel::GateCount).unwrap();
 
-        assert!(checked.optimization.circuit.operations.is_empty());
+        assert!(matches!(
+            checked.optimization.circuit.operations.as_slice(),
+            [Operation::Gate(gate)] if gate.gate == Gate::I
+        ));
         assert_eq!(checked.equivalence.status, EquivalenceStatus::Equivalent);
     }
 
