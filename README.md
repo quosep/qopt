@@ -2,7 +2,7 @@
 
 QOpt is the proof-aware circuit optimization component of Quosep.
 
-**Status:** Deterministic proof-gated candidate generation, explicit candidate selection/application, and bounded equality saturation are implemented. QOpt validates QCI SemVer 0.3.0 input, preserves canonical numeric parameter values, and emits deterministic candidates from the pinned QProof catalog. It supports adjacent single-qubit rewrite pairs and controlled-SWAP cancellation. The input circuit is never mutated; application returns a separate circuit. QOpt currently rejects symbolic parameter expressions rather than risk losing their semantics during e-graph encoding; callers can bind them with QCI's Circuit::bind_parameters first.
+**Status:** Deterministic proof-gated candidate generation, explicit candidate selection/application, and bounded equality saturation are implemented. QOpt validates QCI SemVer 0.4.0 input, preserves canonical numeric parameter values, and emits deterministic candidates from the pinned QProof catalog. It supports adjacent single-qubit rewrite pairs and controlled-SWAP cancellation. The input circuit is never mutated; application returns a separate circuit. QOpt currently rejects symbolic parameter expressions rather than risk losing their semantics during e-graph encoding; callers can bind them with QCI's Circuit::bind_parameters first.
 
 QOpt consumes the shared `quosep-qproof-catalog` Rust crate from QProof source revision `ab57a6214adc27a521a86d876da8633cdd6f3dc3`. The crate is the canonical source for stable rule IDs, ordered gate patterns, replacements, theorem references, and preconditions; QOpt does not maintain a duplicate rule table. The arbitrary-context single-qubit and controlled-SWAP Lean declarations, build, and axiom audit passed in [QProof CI](https://github.com/quosep/qproof/actions/runs/47779319946); QOpt formatting, Clippy, and tests against that revision passed in [QOpt CI](https://github.com/quosep/qopt/actions/runs/47779330776). The accepted Lean axiom set is `propext`, `Classical.choice`, and `Quot.sound`.
 
@@ -56,3 +56,14 @@ https://github.com/quosep/docs/blob/main/decisions/0005-qopt-proof-gating.md
 
 
 QOpt currently rejects circuits containing QCI operation blocks (`dynamic.classical_if`). The e-graph optimizer remains limited to straight-line unitary circuits; it will not flatten mutually exclusive branches or claim equivalence across control flow.
+
+
+## Independent equivalence verification
+
+QOpt exposes an optional orchestration API in `quosep_qopt::verification`:
+
+- `optimize_qci_circuit_checked` runs the proof-gated e-graph optimizer and then checks the original and extracted circuits with QCEC's SAT backend.
+- `QciOptimizationCheck` returns both the optimization details and the independent `EquivalenceResult`.
+- Callers must inspect the equivalence status. `Equivalent` is a completed QCEC proof, `NotEquivalent` includes a counterexample, and `Inconclusive` means the circuit is outside QCEC's current reversible-permutation subset or the checker cannot decide it.
+
+QCEC currently supports identity, X (including controls), SWAP (including controls), and barriers. QOpt supports a wider gate set, so an inconclusive QCEC result is expected for many otherwise valid QOpt optimizations. QCEC is not used to justify QOpt rewrites: QProof remains the source of rewrite proofs, and QCEC is an independent post-optimization check. Both dependencies use the same pinned QCI source revision so their `Circuit` types are interoperable.
