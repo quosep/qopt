@@ -94,12 +94,8 @@ mod tests {
             Operation::Gate(GateOperation::new(Gate::H, vec![0])),
         ];
 
-        let checked = optimize_qci_circuit_checked(
-            &circuit,
-            limits(),
-            CircuitCostModel::GateCount,
-        )
-        .unwrap();
+        let checked =
+            optimize_qci_circuit_checked(&circuit, limits(), CircuitCostModel::GateCount).unwrap();
 
         assert!(matches!(
             checked.equivalence.status,
