@@ -65,8 +65,8 @@ mod tests {
     fn limits() -> SaturationLimits {
         SaturationLimits {
             iterations: 16,
-            max_e_nodes: 256,
-            max_e_classes: 128,
+            e_nodes: 256,
+            e_classes: 128,
         }
     }
 
