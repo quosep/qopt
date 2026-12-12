@@ -1,6 +1,6 @@
 [package]
 name = "quosep-qopt"
-version = "0.4.2"
+version = "0.4.3"
 edition = "2021"
 description = "Proof-aware quantum circuit optimization proposals for Quosep"
 repository = "https://github.com/quosep/qopt"
