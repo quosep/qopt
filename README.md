@@ -14,7 +14,7 @@ The controlled single-qubit, T/Tdg, and controlled-SWAP integration and equality
 
 ## Scope
 
-- QCI SemVer 0.3.0 validation before scanning; canonical numeric parameters are supported, while `parameters.symbolic` circuits are explicitly rejected until symbolic rewrites are implemented (bind with Circuit::bind_parameters first).
+- QCI SemVer 0.4.0 validation before scanning; canonical numeric parameters are supported, while `parameters.symbolic` circuits are explicitly rejected until symbolic rewrites are implemented (bind with Circuit::bind_parameters first).
 - Pauli involutions, S/Sdg inverse in both orders, T/Tdg inverse in both orders, $S^2=Z$, and $H^2=I$.
 - Controlled-SWAP cancellation for adjacent operations with identical ordered targets and identical positive/negative controls. The circuit context may contain any valid QCI gate operations; measurement, reset, barriers, classical bits, and feature-declared circuits remain outside the unitary state-vector context contract.
 - Strict adjacency and parameter-free gates; single-qubit pairs share one target, while controlled-SWAP pairs share the same ordered two-target list and control predicates.
