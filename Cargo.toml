@@ -5,6 +5,8 @@ edition = "2021"
 description = "Proof-aware quantum circuit optimization proposals for Quosep"
 repository = "https://github.com/quosep/qopt"
 license = "Apache-2.0"
+readme = "README.md"
+keywords = ["quantum", "optimization", "circuit", "formal-methods", "quosep"]
 
 [dependencies]
 # QProof definitions inherit the pinned QProof package SemVer.
